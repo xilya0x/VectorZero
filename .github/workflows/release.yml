@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version label (e.g. 1.0.0) when run manually'
+        required: false
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: System deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1 libglib2.0-0 libxkbcommon0 libdbus-1-3 \
+            libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            dpkg-dev fakeroot
+      - name: Python deps
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements.txt pyinstaller
+      - name: Ensure models dir
+        run: mkdir -p models && echo "Place ONNX via in-app Smart pack" > models/README.md
+      - name: PyInstaller
+        run: pyinstaller packaging/vectorzero.spec --noconfirm
+      - name: Version
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="${{ github.event.inputs.version }}"
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Build .deb
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: bash packaging/build_deb.sh
+      - name: Portable archive
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          cd dist
+          tar -czf "VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" VectorZero
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum VectorZero-*.deb VectorZero-*-portable.tar.gz > SHA256SUMS-linux.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages
+          path: |
+            dist/VectorZero-*.deb
+            dist/VectorZero-*-portable.tar.gz
+            dist/SHA256SUMS-linux.txt
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install deps
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements.txt pyinstaller
+      - name: Models dir
+        run: |
+          mkdir models
+          echo readme > models/README.md
+      - name: PyInstaller
+        run: pyinstaller packaging/vectorzero.spec --noconfirm
+      - name: Zip
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then V="${GITHUB_REF_NAME#v}"; else V="${{ github.event.inputs.version }}"; fi
+          cd dist
+          7z a "VectorZero-${V}-windows-x64.zip" VectorZero
+          sha256sum "VectorZero-${V}-windows-x64.zip" > SHA256SUMS-windows.txt || \
+            certutil -hashfile "VectorZero-${V}-windows-x64.zip" SHA256 > SHA256SUMS-windows.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-package
+          path: |
+            dist/VectorZero-*-windows-x64.zip
+            dist/SHA256SUMS-windows.txt
+
+  publish:
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect
+        run: |
+          mkdir -p release
+          find artifacts -type f \( -name '*.deb' -o -name '*.zip' -o -name '*.tar.gz' -o -name 'SHA256SUMS*' \) \
+            -exec cp -v {} release/ \;
+          cd release && sha256sum * > SHA256SUMS || true
+      - name: Release notes
+        run: |
+          cat > release_body.md << 'EOF'
+          ## VectorZero
+
+          Offline-first desktop geospatial object detection.
+
+          ### Downloads
+          | File | Platform |
+          |------|----------|
+          | `*-linux-amd64.deb` | Debian / Ubuntu |
+          | `*-linux-x86_64-portable.tar.gz` | Linux portable |
+          | `*-windows-x64.zip` | Windows portable |
+
+          ### License
+          **GPL-3.0-or-later** — distribute modifications with source.
+
+          ### First run
+          Launch → **Get model → Smart pack**
+
+          Verify with `SHA256SUMS`.
+          EOF
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_file: release_body.md
+          files: release/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
