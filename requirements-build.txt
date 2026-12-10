@@ -1,2 +1,4 @@
-# Build / packaging only
-pyinstaller>=6.0
+# Build / one-off tooling only (not needed at runtime)
+pyinstaller==6.10.0
+# required by `python main.py --quantize` (onnxruntime.quantization)
+onnx==1.16.2

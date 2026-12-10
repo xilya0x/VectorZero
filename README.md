@@ -11,60 +11,110 @@
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)](#)
 [![Release](https://img.shields.io/github/v/release/xilya0x/VectorZero?include_prereleases)](https://github.com/xilya0x/VectorZero/releases)
 
+[Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Builds](#release-artifacts) · [License](#license)
+
 </div>
 
 ---
 
 ## Why VectorZero
 
-**VectorZero** is a **local desktop** app: map explorer, ROI scan, multi-model voting, and exports — no account required for core detection.
+Most remote-sensing demos need a cloud GPU and a browser tab. **VectorZero** is a **local desktop** app: map explorer, ROI scan, multi-model voting, and exports — no account, no server of yours required for core detection.
 
 | Pillar | What you get |
 |--------|----------------|
-| **Local-first** | ONNX Runtime on CPU; models under `models/` |
+| **Local-first** | ONNX Runtime on CPU; models live under `models/` |
 | **Map workspace** | Live explorer + local GeoTIFF / tiles |
-| **Honest labels** | Aerial + COCO ensemble, heuristics |
-| **Shipable** | Linux `.deb` / portable + Windows zip from CI |
+| **Honest labels** | Aerial + COCO ensemble, heuristics, hover captions |
+| **Shipable** | Linux `.deb` / AppImage, Windows zip — from CI |
 
-> Detection is statistical. Always verify on the imagery.
+> Detection is statistical. Always verify on the imagery. Not a military targeting system.
 
 ## Features
 
-- Live Explorer — basemaps, place search, ROI scan
-- Smart pack — multi-model soft vote
-- Adaptive profiles — Eco / Balanced / Performance
-- Change detection, export (GeoJSON / KML / HTML / ZIP)
-- Themes — System, Dark, Light, **Tactical**
+- **Live Explorer** — basemaps, online place search, draw ROI, scan
+- **Smart pack** — aerial VHR-style classes + COCO helper, multi-model soft vote
+- **Adaptive profiles** — Eco / Balanced / Performance
+- **Change detection** — raster vs raster
+- **Export** — GeoJSON, KML, HTML report, ZIP
+- **Themes** — System, Dark, Light, **Tactical**
+- **Local vault** — history & preferences on disk
 
 ## Install
+
+### From source (all platforms)
 
 ```bash
 git clone https://github.com/xilya0x/VectorZero.git
 cd VectorZero
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python main.py
 ```
 
-Then **Get model → Smart pack** in the app.
+Then **Get model → Smart pack** inside the app (or place your own `.onnx` under `models/`).
 
-### Linux packages
+### Linux packages (Release)
 
-From [Releases](https://github.com/xilya0x/VectorZero/releases):
+Download from [Releases](https://github.com/xilya0x/VectorZero/releases):
 
-- `*-linux-amd64.deb` — Debian/Ubuntu
-- `*-linux-x86_64-portable.tar.gz` — portable
-- `*-windows-x64.zip` — Windows portable
+| Artifact | Notes |
+|----------|--------|
+| `VectorZero-*-linux-amd64.deb` | Debian/Ubuntu install |
+| `VectorZero-*-linux-x86_64.AppImage` | Portable, chmod +x, run |
+| `VectorZero-*-windows-x64.zip` | Portable folder + `.exe` |
 
 ```bash
+# Debian / Ubuntu
 sudo apt install ./VectorZero-*-linux-amd64.deb
+
+# AppImage
+chmod +x VectorZero-*-linux-x86_64.AppImage
+./VectorZero-*-linux-x86_64.AppImage
+```
+
+## Quick start
+
+1. Launch `python main.py` (or the installed binary)
+2. **Get model → Smart pack**
+3. Enable **Multi-model scan**
+4. Explorer → search / coordinates → ROI → **Scan live ROI**
+5. Export GeoJSON / HTML / ZIP
+
+### Shortcuts
+
+| Key | Action |
+|-----|--------|
+| Ctrl+O | Open map |
+| Ctrl+R | Scan local map |
+| Ctrl+Shift+R | Scan live ROI |
+| Ctrl+E | Export |
+| F1 | Help |
+| Ctrl+Shift+K | Kill-switch |
+
+## Release artifacts
+
+GitHub Actions builds on every version tag (`v*`):
+
+- Linux **`.deb`** + **AppImage**
+- Windows **portable zip**
+- `SHA256SUMS`
+
+## Development
+
+```bash
+pip install -r requirements.txt
+python main.py
+# optional packaging tools: see packaging/
 ```
 
 ## License
 
-**GNU GPL v3.0** — if you distribute this software or a modified version, you must provide corresponding source under GPL-3.0. Closed proprietary forks are not permitted.
+**GNU GPL v3.0** — see [LICENSE](LICENSE).
+
+If you distribute this software (or a modified version), you must provide the corresponding source under GPL-3.0. Proprietary closed forks of GPL-covered code are not permitted.
 
 ## Disclaimer
 
-Model outputs can be wrong. Use as analysis aid only.
+Model outputs can be wrong. Image resolution and zoom matter. Use as analysis aid only.

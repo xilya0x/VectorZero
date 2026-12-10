@@ -1,0 +1,31 @@
+{
+  "note": "Phase A object classes the scanner can filter. Groups expand to whatever labels the loaded ONNX model actually has.",
+  "objects": [
+    {"id": "airplane", "aliases": ["airplane", "plane", "aircraft"]},
+    {"id": "helicopter", "aliases": ["helicopter"]},
+    {"id": "ship", "aliases": ["ship"]},
+    {"id": "boat", "aliases": ["boat"]},
+    {"id": "vehicle", "aliases": ["vehicle", "car", "small-vehicle", "small_vehicle"]},
+    {"id": "truck", "aliases": ["truck", "large-vehicle", "large_vehicle", "bus"]},
+    {"id": "storage_tank", "aliases": ["storage_tank", "storage tank", "storagetank"]},
+    {"id": "bridge", "aliases": ["bridge"]},
+    {"id": "harbor", "aliases": ["harbor", "harbour"]},
+    {"id": "runway", "aliases": ["runway"]},
+    {"id": "hangar", "aliases": ["hangar"]},
+    {"id": "building_large", "aliases": ["building_large", "building"]},
+    {"id": "chimney_stack", "aliases": ["chimney_stack", "chimney"]},
+    {"id": "cooling_tower", "aliases": ["cooling_tower"]}
+  ],
+  "groups": [
+    {"id": "military", "label": "Military", "objects": ["airplane", "helicopter", "ship", "boat", "storage_tank", "vehicle", "truck", "bridge", "harbor", "runway", "hangar", "building_large", "chimney_stack", "cooling_tower"]},
+    {"id": "buildings", "label": "Buildings", "objects": ["building_large"], "labels": ["keyboard", "carrot", "hot dog", "sandwich"]},
+    {"id": "trees", "label": "Trees / craters", "labels": ["broccoli", "pizza", "clock", "potted plant"]},
+    {"id": "roads", "label": "Roads / runways", "objects": ["runway"], "labels": ["oven", "bench", "train", "traffic light"]},
+    {"id": "containers", "label": "Containers", "labels": ["person", "traffic light"]},
+    {"id": "air", "label": "Aircraft", "objects": ["airplane", "helicopter"]},
+    {"id": "port", "label": "Ships and harbor", "objects": ["ship", "boat", "harbor"]},
+    {"id": "tanks", "label": "Storage tanks", "objects": ["storage_tank"]},
+    {"id": "vehicles", "label": "Vehicles", "objects": ["vehicle", "truck"]},
+    {"id": "structures", "label": "Structures", "objects": ["bridge", "runway", "hangar", "building_large", "cooling_tower", "chimney_stack"]}
+  ]
+}

@@ -1,0 +1,7 @@
+#!/bin/sh
+# AppImage entry point. Same vault location rule as the Flatpak launcher.
+set -eu
+HERE="$(dirname "$(readlink -f "$0")")"
+export V0GIS_HOME="${V0GIS_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/v0gis}"
+export PROJ_NETWORK=OFF
+exec "$HERE/usr/lib/v0gis/VectorZero" "$@"

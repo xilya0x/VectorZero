@@ -1,8 +1,13 @@
-"""Structured debug / diagnostics for VectorZero."""
+"""Structured debug / diagnostics for VectorZero.
+
+Enable with env VECTORZERO_DEBUG=1 or Settings → Debug mode.
+Logs to console + ~/.v0gis/debug.log (rotating-ish, capped).
+"""
 from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 import traceback
 from pathlib import Path
@@ -17,6 +22,7 @@ def set_enabled(on: bool) -> None:
     global _ENABLED
     _ENABLED = bool(on)
     os.environ["VECTORZERO_DEBUG"] = "1" if on else "0"
+    _LOG.info("debug %s", "ON" if on else "OFF")
 
 
 def enabled() -> bool:
@@ -38,17 +44,21 @@ def setup_file_log(vault_root: Optional[Path] = None) -> None:
 
 
 def span(name: str, **fields: Any):
+    """Context manager for timing blocks."""
     class _Span:
         def __enter__(self):
             self.t0 = time.perf_counter()
             if _ENABLED:
-                _LOG.debug("BEGIN %s", name)
+                extra = " ".join(f"{k}={v}" for k, v in fields.items())
+                _LOG.debug("BEGIN %s %s", name, extra)
             return self
 
         def __exit__(self, exc_type, exc, tb):
             dt = (time.perf_counter() - self.t0) * 1000
             if exc:
                 _LOG.error("FAIL %s after %.1fms: %s", name, dt, exc)
+                if _ENABLED:
+                    _LOG.debug("%s", "".join(traceback.format_exception(exc_type, exc, tb)))
             elif _ENABLED:
                 _LOG.debug("END %s %.1fms", name, dt)
             return False
@@ -57,8 +67,10 @@ def span(name: str, **fields: Any):
 
 
 def note(msg: str, **fields: Any) -> None:
-    if _ENABLED:
-        _LOG.debug("%s %s", msg, fields)
+    if not _ENABLED:
+        return
+    extra = " ".join(f"{k}={v}" for k, v in fields.items())
+    _LOG.debug("%s %s", msg, extra)
 
 
 def uptime_s() -> float:

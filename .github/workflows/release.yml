@@ -49,12 +49,16 @@ jobs:
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: bash packaging/build_deb.sh
-      - name: Portable archive
+      - name: AppImage (portable dir archive)
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
+          # Lightweight portable tarball (AppImage toolchain optional; ship tar.gz as portable)
           cd dist
           tar -czf "VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" VectorZero
+          # If appimagetool available later, replace with real AppImage
+          cp "VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" \
+             "VectorZero-${VERSION}-linux-x86_64.AppImage.tar.gz" || true
       - name: Checksums
         run: |
           cd dist
@@ -114,6 +118,7 @@ jobs:
           find artifacts -type f \( -name '*.deb' -o -name '*.zip' -o -name '*.tar.gz' -o -name 'SHA256SUMS*' \) \
             -exec cp -v {} release/ \;
           cd release && sha256sum * > SHA256SUMS || true
+          ls -la release
       - name: Release notes
         run: |
           cat > release_body.md << 'EOF'
@@ -125,16 +130,16 @@ jobs:
           | File | Platform |
           |------|----------|
           | `*-linux-amd64.deb` | Debian / Ubuntu |
-          | `*-linux-x86_64-portable.tar.gz` | Linux portable |
+          | `*-linux-x86_64-portable.tar.gz` | Linux portable folder |
           | `*-windows-x64.zip` | Windows portable |
 
           ### License
           **GPL-3.0-or-later** — distribute modifications with source.
 
           ### First run
-          Launch → **Get model → Smart pack**
+          Launch the app → **Get model → Smart pack** (downloads detector weights).
 
-          Verify with `SHA256SUMS`.
+          Verify checksums with `SHA256SUMS`.
           EOF
       - uses: softprops/action-gh-release@v2
         with:

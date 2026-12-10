@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 from typing import Optional
 
-USER_AGENT = "VectorZero-V0GIS/1.0 (desktop geospatial; local app)"
+USER_AGENT = "VectorZero-V0GIS/1.7 (desktop geospatial; local app)"
 
 
 def search_place(
@@ -16,6 +16,11 @@ def search_place(
     limit: int = 5,
     timeout: float = 12.0,
 ) -> list[dict]:
+    """Return list of {name, lat, lon, display}.
+
+    Tries Google Geocoding when *google_key* is set; otherwise OpenStreetMap
+    Nominatim (free, no key). Requires network.
+    """
     q = (query or "").strip()
     if not q:
         return []
@@ -27,7 +32,12 @@ def search_place(
 
 
 def _nominatim(query: str, limit: int = 5, timeout: float = 12.0) -> list[dict]:
-    params = urllib.parse.urlencode({"q": query, "format": "json", "limit": str(limit), "addressdetails": "0"})
+    params = urllib.parse.urlencode({
+        "q": query,
+        "format": "json",
+        "limit": str(limit),
+        "addressdetails": "0",
+    })
     url = f"https://nominatim.openstreetmap.org/search?{params}"
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -35,7 +45,8 @@ def _nominatim(query: str, limit: int = 5, timeout: float = 12.0) -> list[dict]:
     out = []
     for row in data or []:
         try:
-            lat = float(row["lat"]); lon = float(row["lon"])
+            lat = float(row["lat"])
+            lon = float(row["lon"])
         except Exception:
             continue
         name = str(row.get("display_name") or query)
@@ -55,7 +66,8 @@ def _google(query: str, key: str, timeout: float = 12.0) -> list[dict]:
     for row in data.get("results") or []:
         loc = (row.get("geometry") or {}).get("location") or {}
         try:
-            lat = float(loc["lat"]); lon = float(loc["lng"])
+            lat = float(loc["lat"])
+            lon = float(loc["lng"])
         except Exception:
             continue
         name = str(row.get("formatted_address") or query)

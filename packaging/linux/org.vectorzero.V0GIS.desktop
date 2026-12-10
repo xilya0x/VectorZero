@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=VectorZero
+GenericName=Geospatial Intelligence
+Comment=Offline geospatial analysis and anomaly detection
+Exec=v0gis
+Icon=org.vectorzero.V0GIS
+Terminal=false
+Categories=Science;Geoscience;Utility;
+Keywords=GIS;GeoTIFF;MBTiles;anomaly;detection;offline;
+StartupWMClass=VectorZero

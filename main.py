@@ -28,20 +28,25 @@ def _configure_platform_env() -> None:
     if sys.platform.startswith("linux"):
         os.environ["QT_OPENGL"] = "software"
         os.environ["QT_QUICK_BACKEND"] = "software"
+        # GTK and portal themes can read a removed GNOME xsettings key and
+        # abort during QApplication creation. The generic Qt theme avoids
+        # those settings while keeping the app's cross-platform Fusion style.
         if os.environ.get("QT_QPA_PLATFORMTHEME", "") in (
             "", "gtk3", "gnome", "xdgdesktopportal"
         ):
             os.environ["QT_QPA_PLATFORMTHEME"] = "generic"
+        # Software rendering avoids QPainter/QBackingStore crashes on Wayland,
+        # while XWayland/XCB keeps clipboard and text input predictable on GNOME.
         os.environ["QT_QPA_PLATFORM"] = "xcb"
     elif sys.platform == "darwin":
-        if os.environ.get("QT_QPA_PLATFORM") == "xcb":
-            os.environ.pop("QT_QPA_PLATFORM", None)
+        # Cocoa is default; leave QT_QPA_PLATFORM alone
+        os.environ.pop("QT_QPA_PLATFORM", None) if os.environ.get("QT_QPA_PLATFORM") == "xcb" else None
     elif sys.platform == "win32":
         if os.environ.get("QT_QPA_PLATFORM") == "xcb":
             os.environ.pop("QT_QPA_PLATFORM", None)
 
 
-def _parse(argv: list[str]):
+def _parse(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     p = argparse.ArgumentParser(description="VectorZero V0-GIS", add_help=True)
     p.add_argument("--model", default=str(DEFAULT_MODEL), help="path to ONNX model")
     p.add_argument("--vault-dir", default=None, help="vault directory (default: ~/.v0gis)")
@@ -61,6 +66,7 @@ def main(argv: list[str] | None = None) -> int:
         faulthandler.enable()
 
     _configure_platform_env()
+
     argv = sys.argv[1:] if argv is None else argv
     args, qt_args = _parse(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
@@ -68,12 +74,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.quantize:
         from ai_worker import quantize_to_int8
+
         quantize_to_int8(*args.quantize)
         print(f"quantised model written to {args.quantize[1]}")
         return 0
 
     if args.wipe:
         from secure_vault import default_root, wipe_vault_dir
+
         report = wipe_vault_dir(args.vault_dir or default_root())
         print("vault wiped:", report.summary())
         return 0 if report.clean else 2
@@ -85,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         print(e, file=sys.stderr)
         return 1
 
+    # Software-friendly defaults (Intel iGPU / VMs / weak laptops)
     fmt = QtGui.QSurfaceFormat()
     fmt.setSwapInterval(1)
     fmt.setSamples(0)
@@ -96,13 +105,14 @@ def main(argv: list[str] | None = None) -> int:
         )
     except Exception:
         pass
+
     try:
         QtWidgets.QApplication.setAttribute(
-            QtCore.Qt.ApplicationAttribute.AA_UseSoftwareOpenGL, True
+            QtCore.Qt.ApplicationAttribute.AA_UseSoftwareOpenGL,
+            True,
         )
     except Exception:
         pass
-
     app = QtWidgets.QApplication([sys.argv[0], *qt_args])
     try:
         signal.signal(signal.SIGINT, lambda _sig, _frame: app.quit())
@@ -111,6 +121,10 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("VectorZero")
     app.setOrganizationName("VectorZero")
     app.setStyle("Fusion")
+    try:
+        app.setAttribute(QtCore.Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings, True)
+    except Exception:
+        pass
 
     log.info("startup phase: imports complete")
     try:
@@ -119,13 +133,27 @@ def main(argv: list[str] | None = None) -> int:
         from ui_window import MainWindow
 
         vault = Vault(args.vault_dir)
+        log.info("startup phase: vault and theme")
         theme = ThemeManager(app, vault.prefs)
+        log.info("startup phase: creating main window")
         window = MainWindow(vault, default_model=args.model, theme=theme)
+        log.info("startup phase: main window created")
+        app.aboutToQuit.connect(vault.close)
         window.show()
-        log.info("VectorZero %s ready", VERSION)
+        log.info("startup phase: window shown, event loop starting")
+        model_path = Path(args.model)
+        if not model_path.is_file():
+            log.warning("model not found at %s — use Download model in the app", model_path)
         return app.exec()
-    except Exception:
+    except Exception as e:
         log.exception("startup failed")
+        try:
+            QtWidgets.QMessageBox.critical(
+                None, "VectorZero — startup error",
+                f"{type(e).__name__}: {e}\n\nSee terminal for details.",
+            )
+        except Exception:
+            print(f"startup failed: {e}", file=sys.stderr)
         return 1
 
 

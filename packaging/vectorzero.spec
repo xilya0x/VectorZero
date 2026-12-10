@@ -6,7 +6,9 @@ a = Analysis(
     [str(root / 'main.py')],
     pathex=[str(root)],
     binaries=[],
-    datas=[(str(root / 'models'), 'models')],
+    datas=[
+        (str(root / 'models'), 'models'),
+    ],
     hiddenimports=['PySide6', 'onnxruntime', 'cv2', 'rasterio', 'pyproj', 'affine'],
     hookspath=[],
     hooksconfig={},

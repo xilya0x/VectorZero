@@ -8,8 +8,5 @@ venv/
 .DS_Store
 models/_prepare_tmp/
 *.pt
-*.onnx
 .idea/
 .vscode/
-dist/
-build/
