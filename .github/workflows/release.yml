@@ -49,16 +49,12 @@ jobs:
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: bash packaging/build_deb.sh
-      - name: AppImage (portable dir archive)
+      - name: Portable archive
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          # Lightweight portable tarball (AppImage toolchain optional; ship tar.gz as portable)
           cd dist
           tar -czf "VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" VectorZero
-          # If appimagetool available later, replace with real AppImage
-          cp "VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" \
-             "VectorZero-${VERSION}-linux-x86_64.AppImage.tar.gz" || true
       - name: Checksums
         run: |
           cd dist
