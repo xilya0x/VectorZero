@@ -10,8 +10,10 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS%20(source)-lightgrey.svg)](#install)
 [![Release](https://img.shields.io/github/v/release/xilya0x/VectorZero?include_prereleases)](https://github.com/xilya0x/VectorZero/releases)
+[![CI](https://github.com/xilya0x/VectorZero/actions/workflows/ci.yml/badge.svg)](https://github.com/xilya0x/VectorZero/actions/workflows/ci.yml)
+[![Downloads](https://img.shields.io/github/downloads/xilya0x/VectorZero/total)](https://github.com/xilya0x/VectorZero/releases)
 
-[Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Layout](#project-layout) · [Releases](#release-artifacts) · [License](#license)
+[Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Releases](#releases) · [Layout](#project-layout) · [Contributing](CONTRIBUTING.md) · [License](#license)
 
 </div>
 
@@ -26,7 +28,7 @@ Most remote-sensing demos need a cloud GPU and a browser tab. **VectorZero** is 
 | **Local-first** | ONNX Runtime on CPU; models live under `models/` |
 | **Map workspace** | Live explorer + local GeoTIFF / tiles |
 | **Honest labels** | Aerial + COCO ensemble, heuristics, hover captions |
-| **Shippable** | Linux `.deb` + portable tarball, Windows zip, all built by CI |
+| **Easy to install** | Windows installer, `.deb`, `.rpm`, AppImage and macOS `.dmg`, all built by CI |
 
 > Detection is statistical. Always verify on the imagery. Not a military targeting system.
 
@@ -42,6 +44,25 @@ Most remote-sensing demos need a cloud GPU and a browser tab. **VectorZero** is 
 
 ## Install
 
+Grab the file for your system from the [latest release](https://github.com/xilya0x/VectorZero/releases/latest).
+
+| Platform | File | Install | Remove |
+|----------|------|---------|--------|
+| **Windows 10 / 11** (x64) | `VectorZero-*-windows-x64-setup.exe` | Run the installer (per-user, no admin needed) | Settings → Apps |
+| Windows, no install | `VectorZero-*-windows-x64-portable.zip` | Unzip, run `VectorZero.exe` | Delete the folder |
+| **Ubuntu / Debian** | `VectorZero-*-linux-amd64.deb` | `sudo apt install ./VectorZero-*-linux-amd64.deb` | `sudo apt remove vectorzero` |
+| **Fedora / RHEL** | `VectorZero-*-linux-x86_64.rpm` | `sudo dnf install ./VectorZero-*-linux-x86_64.rpm` | `sudo dnf remove vectorzero` |
+| **Any Linux** | `VectorZero-*-linux-x86_64.AppImage` | `chmod +x` and run (needs `libfuse2`, or use `--appimage-extract-and-run`) | Delete the file |
+| Linux, no install | `VectorZero-*-linux-x86_64-portable.tar.gz` | Unpack, run `VectorZero/VectorZero` | Delete the folder |
+| **macOS** (Apple Silicon) | `VectorZero-*-macos-arm64.dmg` | Drag to Applications, first launch: right-click → Open | Drag to the Bin |
+
+Notes:
+
+- Builds are **not code-signed**. Windows SmartScreen may say "Unknown publisher" (More info → Run anyway).
+- The macOS build is best effort and is attached a few minutes after the others. On Intel Macs, run from source.
+- Settings and history live in `~/.v0gis` (Windows: `%USERPROFILE%\.v0gis`) and are kept when you uninstall. Run `vectorzero --wipe` first if you want them gone.
+- Verify a download: `sha256sum --ignore-missing -c SHA256SUMS`, and `gh attestation verify <file> --repo xilya0x/VectorZero` for build provenance.
+
 ### From source (all platforms)
 
 ```bash
@@ -55,29 +76,9 @@ python main.py
 
 Then **Get model → Smart pack** inside the app (or place your own `.onnx` under `models/`).
 
-### Release downloads
-
-Download from [Releases](https://github.com/xilya0x/VectorZero/releases):
-
-| Artifact | Notes |
-|----------|--------|
-| `VectorZero-*-linux-amd64.deb` | Debian / Ubuntu install |
-| `VectorZero-*-linux-x86_64-portable.tar.gz` | Linux portable folder, unpack and run |
-| `VectorZero-*-windows-x64.zip` | Windows portable folder + `.exe` |
-| `SHA256SUMS` | Checksums for every file above |
-
-```bash
-# Debian / Ubuntu
-sudo apt install ./VectorZero-*-linux-amd64.deb
-
-# Portable tarball
-tar -xzf VectorZero-*-linux-x86_64-portable.tar.gz
-./VectorZero/VectorZero
-```
-
 ## Quick start
 
-1. Launch `python main.py` (or the installed binary)
+1. Launch `python main.py` (or the installed app)
 2. **Get model → Smart pack**
 3. Enable **Multi-model scan**
 4. Explorer → search / coordinates → ROI → **Scan live ROI**
@@ -94,15 +95,24 @@ tar -xzf VectorZero-*-linux-x86_64-portable.tar.gz
 | F1 | Help |
 | Ctrl+Shift+K | Kill-switch |
 
-## Release artifacts
+## Releases
 
-GitHub Actions builds on every version tag (`v*`):
+Pushing a version tag builds and publishes everything with GitHub Actions ([`release.yml`](.github/workflows/release.yml)):
 
-- Linux **`.deb`** and **portable `.tar.gz`**
-- Windows **portable zip**
-- `SHA256SUMS`
+- Linux `.deb`, `.rpm`, AppImage and a portable tarball
+- Windows installer and portable zip
+- macOS `.dmg` (best effort, added after the rest)
+- `SHA256SUMS` and signed build provenance
 
-Packaging recipes for AppImage, Flatpak and PyInstaller live under `packaging/`. They are not part of the release workflow yet.
+Every Linux package is installed and removed inside the pipeline, and the Windows installer is installed and uninstalled silently, before anything is published. See [CHANGELOG.md](CHANGELOG.md) and the [Releases page](https://github.com/xilya0x/VectorZero/releases).
+
+To cut a release, bump `VERSION` in `main.py`, update the changelog, then:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+The workflow refuses to run if the tag and `VERSION` disagree. You can also start it by hand from the **Actions** tab and tick *publish*.
 
 ## Project layout
 
@@ -135,7 +145,8 @@ secure_vault.py         local vault and kill-switch
 session.py  debug_util.py   UI state, diagnostics
 models/                 class lists; ONNX weights are downloaded, not committed
 scripts/                model preparation helper
-packaging/              .deb, PyInstaller, AppImage, Flatpak recipes
+assets/                 app icon (svg, png, ico, icns)
+packaging/              PyInstaller spec, deb / rpm / AppImage / dmg / Windows installer, Flatpak
 ```
 
 ## Development
@@ -146,7 +157,7 @@ python main.py
 # debug logging: VECTORZERO_DEBUG=1 python main.py
 ```
 
-Build tools for packaging are listed in `requirements-build.txt`.
+Build tools for packaging are listed in `requirements-build.txt`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow, including how to build the packages locally.
 
 ## License
 

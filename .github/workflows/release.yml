@@ -1,145 +1,303 @@
 name: Release
 
+# Tag push (v1.2.3 or v1.2.3-rc1)  -> build everything and publish a GitHub release.
+# Manual run                       -> build everything; tick "publish" to also create the release
+#                                     (the tag v<version> is created if it does not exist).
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version label (e.g. 1.0.0) when run manually'
+        description: 'Version such as 1.0.0 or 1.0.0-rc1 (empty = VERSION in main.py)'
         required: false
-        default: '1.0.0'
+        default: ''
+      publish:
+        description: 'Publish a GitHub release'
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  PYTHON_VERSION: '3.12'
+  APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
+  APPIMAGETOOL_SHA256: 46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1
 
 jobs:
+  # ------------------------------------------------------------------ version
+  prepare:
+    name: Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      base: ${{ steps.v.outputs.base }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_PUBLISH: ${{ github.event.inputs.publish }}
+        run: |
+          set -euo pipefail
+          APP_V="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' main.py | head -n1)"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then V="${GITHUB_REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then V="${INPUT_VERSION#v}"
+          else V="$APP_V"; fi
+          if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::'$V' is not a valid version (expected 1.2.3 or 1.2.3-rc1)"; exit 1
+          fi
+          BASE="${V%%-*}"
+          if [ "$BASE" != "$APP_V" ]; then
+            echo "::error::Release version $V does not match VERSION=\"$APP_V\" in main.py. Bump main.py first."; exit 1
+          fi
+          PRE=false; case "$V" in *-*) PRE=true ;; esac
+          PUB=false
+          if [ "$GITHUB_REF_TYPE" = "tag" ] || [ "$INPUT_PUBLISH" = "true" ]; then PUB=true; fi
+          {
+            echo "version=$V"; echo "base=$BASE"; echo "tag=v$V"
+            echo "prerelease=$PRE"; echo "publish=$PUB"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building $V (tag v$V, prerelease=$PRE, publish=$PUB)"
+
+  # -------------------------------------------------------------------- linux
   linux:
-    runs-on: ubuntu-22.04
+    name: Linux (deb, rpm, AppImage)
+    needs: prepare
+    runs-on: ubuntu-22.04   # oldest glibc we want to support: binaries run on newer distros
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - name: System deps
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: System packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1 libglib2.0-0 libxkbcommon0 libdbus-1-3 \
-            libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 \
-            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
-            dpkg-dev fakeroot
-      - name: Python deps
+          sudo apt-get install -y --no-install-recommends \
+            libgl1 libglib2.0-0 libdbus-1-3 libfontconfig1 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 \
+            xvfb rpm dpkg-dev fakeroot desktop-file-utils
+      - name: Python packages
         run: |
           python -m pip install -U pip
           pip install -r requirements.txt pyinstaller
-      - name: Ensure models dir
-        run: mkdir -p models
-      - name: PyInstaller
-        run: pyinstaller packaging/vectorzero.spec --noconfirm
-      - name: Version
-        id: ver
+      - name: Freeze with PyInstaller
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            V="${GITHUB_REF_NAME#v}"
-          else
-            V="${{ github.event.inputs.version }}"
-          fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
+          mkdir -p models
+          pyinstaller --noconfirm --clean packaging/pyinstaller/v0gis.spec
+          cp LICENSE dist/VectorZero/LICENSE
+          dist/VectorZero/VectorZero --version
       - name: Build .deb
+        run: bash packaging/linux/build_deb.sh
+      - name: Build .rpm
+        run: bash packaging/linux/build_rpm.sh
+      - name: Build AppImage
         env:
-          VERSION: ${{ steps.ver.outputs.version }}
-        run: bash packaging/build_deb.sh
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          curl -fsSL -o appimagetool "$APPIMAGETOOL_URL"
+          echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c -
+          chmod +x appimagetool
+          APPIMAGETOOL="$PWD/appimagetool" bash packaging/linux/build_appimage.sh
       - name: Portable archive
+        run: tar -C dist -czf "dist/VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" VectorZero
+
+      # ---- prove the packages really install, run and uninstall
+      - name: Test .deb install and removal
+        run: |
+          sudo apt-get install -y "./dist/VectorZero-${VERSION}-linux-amd64.deb"
+          vectorzero --version
+          desktop-file-validate /usr/share/applications/org.vectorzero.V0GIS.desktop
+          test -f /usr/share/icons/hicolor/scalable/apps/org.vectorzero.V0GIS.svg
+          sudo apt-get remove -y vectorzero
+          test ! -e /usr/bin/vectorzero
+          test ! -d /usr/lib/vectorzero
+      - name: Inspect .rpm
+        run: |
+          rpm -qpi "dist/VectorZero-${VERSION}-linux-x86_64.rpm"
+          rpm -qpl "dist/VectorZero-${VERSION}-linux-x86_64.rpm" | grep -E '/usr/bin/vectorzero$|\.desktop$'
+      - name: Test AppImage
         env:
-          VERSION: ${{ steps.ver.outputs.version }}
+          APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
-          cd dist
-          tar -czf "VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" VectorZero
-      - name: Checksums
+          out="$("./dist/VectorZero-${VERSION}-linux-x86_64.AppImage" --version)"
+          echo "$out"
+          case "$out" in "VectorZero ${VERSION%%-*}"*) ;; *) echo "::error::unexpected version output"; exit 1 ;; esac
+      - name: GUI start-up check (warning only)
+        continue-on-error: true
         run: |
-          cd dist
-          sha256sum VectorZero-*.deb VectorZero-*-portable.tar.gz > SHA256SUMS-linux.txt
+          set +e
+          xvfb-run -a timeout 20 "dist/VectorZero/VectorZero"
+          code=$?
+          # 124 = still running when the timeout hit, i.e. the window came up and stayed up
+          if [ "$code" -ne 124 ]; then echo "::warning::GUI exited early with code $code under Xvfb"; exit 1; fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages
           path: |
-            dist/VectorZero-*.deb
-            dist/VectorZero-*-portable.tar.gz
-            dist/SHA256SUMS-linux.txt
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+            dist/*-portable.tar.gz
+          if-no-files-found: error
+          retention-days: 14
 
+  # ------------------------------------------------------------------ windows
   windows:
+    name: Windows (installer, portable zip)
+    needs: prepare
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BASE_VERSION: ${{ needs.prepare.outputs.base }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - name: Install deps
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Python packages
         run: |
           python -m pip install -U pip
           pip install -r requirements.txt pyinstaller
-      - name: Ensure models dir
-        shell: bash
-        run: mkdir -p models
-      - name: PyInstaller
-        run: pyinstaller packaging/vectorzero.spec --noconfirm
-      - name: Zip
-        shell: bash
+      - name: Freeze with PyInstaller
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then V="${GITHUB_REF_NAME#v}"; else V="${{ github.event.inputs.version }}"; fi
-          cd dist
-          7z a "VectorZero-${V}-windows-x64.zip" VectorZero
-          sha256sum "VectorZero-${V}-windows-x64.zip" > SHA256SUMS-windows.txt || \
-            certutil -hashfile "VectorZero-${V}-windows-x64.zip" SHA256 > SHA256SUMS-windows.txt
+          mkdir -p models
+          pyinstaller --noconfirm --clean packaging/pyinstaller/v0gis.spec
+          test -f dist/VectorZero/VectorZero.exe
+          cp LICENSE dist/VectorZero/LICENSE
+      - name: Portable zip
+        run: 7z a -tzip "dist/VectorZero-${VERSION}-windows-x64-portable.zip" ./dist/VectorZero
+      - name: Installer (Inno Setup)
+        run: |
+          choco install innosetup -y --no-progress
+          "C:/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DAppVersion=${VERSION}" "//DAppNumeric=${BASE_VERSION}" packaging/windows/vectorzero.iss
+          ls -la dist
+      - name: Test installer, then uninstall
+        shell: pwsh
+        run: |
+          $setup = "dist\VectorZero-$env:VERSION-windows-x64-setup.exe"
+          $dir = 'C:\vz-test'
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\VectorZero.exe")) { throw 'VectorZero.exe missing after install' }
+          $u = Get-ChildItem $dir -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $u) { throw 'uninstaller missing' }
+          Start-Process -FilePath $u.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          # the uninstaller re-launches itself from %TEMP%, so poll until the files are gone
+          for ($i = 0; $i -lt 30 -and (Test-Path "$dir\VectorZero.exe"); $i++) { Start-Sleep -Seconds 2 }
+          if (Test-Path "$dir\VectorZero.exe") { throw 'uninstall left VectorZero.exe behind' }
+          Write-Host 'installer install + uninstall OK'
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-package
+          name: windows-packages
           path: |
-            dist/VectorZero-*-windows-x64.zip
-            dist/SHA256SUMS-windows.txt
+            dist/VectorZero-*-windows-x64-setup.exe
+            dist/VectorZero-*-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
 
+  # ------------------------------------------------------------------ publish
   publish:
-    needs: [linux, windows]
+    name: Publish release
+    needs: [prepare, linux, windows]
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Collect
+          merge-multiple: true
+      - name: Collect files and checksums
         run: |
-          mkdir -p release
-          find artifacts -type f \( -name '*.deb' -o -name '*.zip' -o -name '*.tar.gz' -o -name 'SHA256SUMS*' \) \
-            -exec cp -v {} release/ \;
-          cd release && sha256sum * > SHA256SUMS || true
-          ls -la release
-      - name: Release notes
-        run: |
-          cat > release_body.md << 'EOF'
-          ## VectorZero
-
-          Offline-first desktop geospatial object detection.
-
-          ### Downloads
-          | File | Platform |
-          |------|----------|
-          | `*-linux-amd64.deb` | Debian / Ubuntu |
-          | `*-linux-x86_64-portable.tar.gz` | Linux portable folder |
-          | `*-windows-x64.zip` | Windows portable |
-
-          ### License
-          **GPL-3.0-or-later** — distribute modifications with source.
-
-          ### First run
-          Launch the app → **Get model → Smart pack** (downloads detector weights).
-
-          Verify checksums with `SHA256SUMS`.
-          EOF
-      - uses: softprops/action-gh-release@v2
+          mkdir release
+          cp artifacts/* release/
+          (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+          sed -e "s/@VERSION@/${VERSION}/g" -e "s/@TAG@/${TAG}/g" .github/RELEASE_TEMPLATE.md > release_body.md
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v2
         with:
-          body_file: release_body.md
-          files: release/*
+          subject-path: release/*
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: VectorZero ${{ env.TAG }}
+          body_path: release_body.md
           generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          files: release/*
+          fail_on_unmatched_files: true
+
+  # -------------------------------------------------------------------- macOS
+  # Best effort and deliberately after publishing: a macOS problem can never block the other platforms.
+  macos:
+    name: macOS (dmg, best effort)
+    needs: [prepare, publish]
+    if: needs.prepare.outputs.publish == 'true'
+    runs-on: macos-latest   # Apple Silicon
+    continue-on-error: true
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Python packages
+        run: |
+          python -m pip install -U pip
+          pip install -r requirements.txt pyinstaller
+      - name: Freeze with PyInstaller
+        run: |
+          mkdir -p models
+          pyinstaller --noconfirm --clean packaging/pyinstaller/v0gis.spec
+          dist/VectorZero.app/Contents/MacOS/VectorZero --version
+      - name: Build dmg
+        run: bash packaging/macos/build_dmg.sh
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.dmg
+      - name: Add to the release
+        run: |
+          dmg="$(ls dist/VectorZero-*-macos-*.dmg)"
+          gh release download "$TAG" --pattern SHA256SUMS --dir sums
+          (cd dist && shasum -a 256 "$(basename "$dmg")") >> sums/SHA256SUMS
+          gh release upload "$TAG" "$dmg" sums/SHA256SUMS --clobber

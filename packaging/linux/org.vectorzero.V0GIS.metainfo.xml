@@ -4,24 +4,34 @@
   <name>VectorZero</name>
   <summary>Offline geospatial intelligence and anomaly detection</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer_name>VectorZero contributors</developer_name>
+  <url type="homepage">https://github.com/xilya0x/VectorZero</url>
+  <url type="bugtracker">https://github.com/xilya0x/VectorZero/issues</url>
   <description>
-    <p>VectorZero (V0-GIS) analyses local GeoTIFF and MBTiles maps on the CPU: it scans them for anomalies with a quantized YOLOv8-nano model, detects changes between two acquisitions and estimates object heights. Everything stays on the machine, no network access is used, and a built-in kill-switch securely wipes all stored data.</p>
+    <p>VectorZero (V0-GIS) analyses local GeoTIFF and MBTiles maps on the CPU: it scans them for anomalies with a quantized YOLOv8-nano model, detects changes between two acquisitions and estimates object heights. Core detection runs on your machine, and a built-in kill-switch securely wipes all stored data.</p>
   </description>
   <launchable type="desktop-id">org.vectorzero.V0GIS.desktop</launchable>
   <provides>
+    <binary>vectorzero</binary>
     <binary>v0gis</binary>
   </provides>
   <categories>
     <category>Science</category>
     <category>Geoscience</category>
   </categories>
+  <keywords>
+    <keyword>GIS</keyword>
+    <keyword>GeoTIFF</keyword>
+    <keyword>satellite</keyword>
+    <keyword>object detection</keyword>
+  </keywords>
   <content_rating type="oars-1.1"/>
   <supports>
     <control>pointing</control>
     <control>keyboard</control>
   </supports>
   <releases>
-    <release version="1.0.0" date="2026-11-02"/>
+    <release version="1.0.0" date="2026-12-11"/>
   </releases>
 </component>

@@ -1,28 +1,30 @@
 #!/usr/bin/env bash
-# Builds dist/VectorZero-<arch>.AppImage from the PyInstaller onedir output.
-# Requires: python with requirements.txt + requirements-build.txt installed, and `appimagetool` on PATH.
+# Builds dist/VectorZero-<version>-linux-<arch>.AppImage from dist/VectorZero/.
+# Needs: `appimagetool` on PATH (or APPIMAGETOOL=/path/to/appimagetool).
+# In CI (no FUSE) export APPIMAGE_EXTRACT_AND_RUN=1 so appimagetool unpacks itself before running.
 set -euo pipefail
+# shellcheck source=packaging/linux/lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+require_dist
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-APP_ID="org.vectorzero.V0GIS"
 ARCH="${ARCH:-$(uname -m)}"
+TOOL="${APPIMAGETOOL:-appimagetool}"
+command -v "$TOOL" >/dev/null || { echo "appimagetool not found (set APPIMAGETOOL)" >&2; exit 1; }
+
 APPDIR="$ROOT/build/AppDir"
-
-command -v appimagetool >/dev/null || { echo "appimagetool not found on PATH" >&2; exit 1; }
-
-cd "$ROOT"
-python3 -m PyInstaller --noconfirm --clean packaging/pyinstaller/v0gis.spec
-
 rm -rf "$APPDIR"
-mkdir -p "$APPDIR/usr/lib/v0gis" "$APPDIR/usr/share/applications" \
-         "$APPDIR/usr/share/metainfo" "$APPDIR/usr/share/icons/hicolor/scalable/apps"
-cp -a dist/VectorZero/. "$APPDIR/usr/lib/v0gis/"
-install -m 755 packaging/linux/AppRun "$APPDIR/AppRun"
-install -m 644 "packaging/linux/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
-install -m 644 "packaging/linux/$APP_ID.metainfo.xml" "$APPDIR/usr/share/metainfo/$APP_ID.metainfo.xml"
-install -m 644 "packaging/linux/$APP_ID.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg"
-ln -sf "usr/share/applications/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
-ln -sf "usr/share/icons/hicolor/scalable/apps/$APP_ID.svg" "$APPDIR/$APP_ID.svg"
+install -d "$APPDIR/usr/lib/v0gis"
+cp -a "$ROOT/dist/VectorZero/." "$APPDIR/usr/lib/v0gis/"
+install -m 755 "$HERE/AppRun" "$APPDIR/AppRun"
+install_shared_files "$APPDIR"
 
-ARCH="$ARCH" appimagetool "$APPDIR" "dist/VectorZero-$ARCH.AppImage"
-echo "built dist/VectorZero-$ARCH.AppImage"
+# top-level entries appimagetool looks for
+ln -sf "usr/share/applications/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
+cp "$ROOT/assets/icon-512.png" "$APPDIR/$APP_ID.png"
+ln -sf "$APP_ID.png" "$APPDIR/.DirIcon"
+
+mkdir -p "$ROOT/dist"
+OUT="$ROOT/dist/VectorZero-${VERSION}-linux-${ARCH}.AppImage"
+ARCH="$ARCH" "$TOOL" --no-appstream "$APPDIR" "$OUT"
+chmod +x "$OUT"
+echo "Wrote $OUT"
