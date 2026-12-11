@@ -33,7 +33,7 @@ jobs:
           python -m pip install -U pip
           pip install -r requirements.txt pyinstaller
       - name: Ensure models dir
-        run: mkdir -p models && echo "Place ONNX via in-app Smart pack" > models/README.md
+        run: mkdir -p models
       - name: PyInstaller
         run: pyinstaller packaging/vectorzero.spec --noconfirm
       - name: Version
@@ -78,10 +78,9 @@ jobs:
         run: |
           python -m pip install -U pip
           pip install -r requirements.txt pyinstaller
-      - name: Models dir
-        run: |
-          mkdir models
-          echo readme > models/README.md
+      - name: Ensure models dir
+        shell: bash
+        run: mkdir -p models
       - name: PyInstaller
         run: pyinstaller packaging/vectorzero.spec --noconfirm
       - name: Zip

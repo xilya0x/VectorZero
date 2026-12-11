@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
 block_cipher = None
-root = Path(SPECPATH).resolve().parent.parent
+root = Path(SPECPATH).resolve().parent  # SPECPATH is packaging/, repo root is one level up
 a = Analysis(
     [str(root / 'main.py')],
     pathex=[str(root)],
