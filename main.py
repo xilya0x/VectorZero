@@ -90,7 +90,11 @@ def main(argv: list[str] | None = None) -> int:
         from qt_compat import QtCore, QtGui, QtWidgets
     except ImportError as e:
         print("Qt binding missing. Install: pip install PySide6", file=sys.stderr)
-        print(e, file=sys.stderr)
+        # the PySide6 failure is the interesting one; PyQt6 is only the fallback
+        cause = e.__context__ if e.__context__ is not None else e
+        print(f"PySide6 import failed: {cause}", file=sys.stderr)
+        if cause is not e:
+            print(f"PyQt6 fallback failed: {e}", file=sys.stderr)
         return 1
 
     # Software-friendly defaults (Intel iGPU / VMs / weak laptops)
