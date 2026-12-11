@@ -1,4 +1,4 @@
 # Build / one-off tooling only (not needed at runtime)
 pyinstaller>=6.10
 # required by `python main.py --quantize` (onnxruntime.quantization)
-onnx>=1.16; python_version < "3.13"
+onnx>=1.23.2; python_version < "3.13"
