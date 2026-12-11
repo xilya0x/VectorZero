@@ -8,16 +8,30 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS%20(source)-lightgrey.svg)](#install)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)](#install)
 [![Release](https://img.shields.io/github/v/release/xilya0x/VectorZero?include_prereleases)](https://github.com/xilya0x/VectorZero/releases)
 [![CI](https://github.com/xilya0x/VectorZero/actions/workflows/ci.yml/badge.svg)](https://github.com/xilya0x/VectorZero/actions/workflows/ci.yml)
 [![Downloads](https://img.shields.io/github/downloads/xilya0x/VectorZero/total)](https://github.com/xilya0x/VectorZero/releases)
+
+**[⬇ Download the latest release](https://github.com/xilya0x/VectorZero/releases/latest)**
 
 [Features](#features) · [Install](#install) · [Quick start](#quick-start) · [Releases](#releases) · [Layout](#project-layout) · [Contributing](CONTRIBUTING.md) · [License](#license)
 
 </div>
 
 ---
+
+## Get it in 30 seconds
+
+```bash
+# Ubuntu / Debian
+sudo apt install ./VectorZero-1.0.0-linux-amd64.deb
+
+# Fedora / RHEL
+sudo dnf install ./VectorZero-1.0.0-linux-x86_64.rpm
+```
+
+**Windows 10 / 11:** run `VectorZero-1.0.0-windows-x64-setup.exe`. **Any Linux:** use the AppImage. **macOS (Apple Silicon):** open the `.dmg`. All files are on the [Releases page](https://github.com/xilya0x/VectorZero/releases/latest), details in [Install](#install).
 
 ## Why VectorZero
 
@@ -102,7 +116,7 @@ Pushing a version tag builds and publishes everything with GitHub Actions ([`rel
 - Linux `.deb`, `.rpm`, AppImage and a portable tarball
 - Windows installer and portable zip
 - macOS `.dmg` (best effort, added after the rest)
-- `SHA256SUMS` and signed build provenance
+- `SHA256SUMS` and build provenance attestations
 
 Every Linux package is installed and removed inside the pipeline, and the Windows installer is installed and uninstalled silently, before anything is published. See [CHANGELOG.md](CHANGELOG.md) and the [Releases page](https://github.com/xilya0x/VectorZero/releases).
 

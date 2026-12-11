@@ -16,6 +16,10 @@ on:
         description: 'Publish a GitHub release'
         type: boolean
         default: false
+      only_macos:
+        description: 'Only build the macOS dmg and add it to the existing release for this version'
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -40,12 +44,14 @@ jobs:
       tag: ${{ steps.v.outputs.tag }}
       prerelease: ${{ steps.v.outputs.prerelease }}
       publish: ${{ steps.v.outputs.publish }}
+      only_macos: ${{ steps.v.outputs.only_macos }}
     steps:
       - uses: actions/checkout@v4
       - id: v
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
           INPUT_PUBLISH: ${{ github.event.inputs.publish }}
+          INPUT_ONLY_MACOS: ${{ github.event.inputs.only_macos }}
         run: |
           set -euo pipefail
           APP_V="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' main.py | head -n1)"
@@ -61,10 +67,11 @@ jobs:
           fi
           PRE=false; case "$V" in *-*) PRE=true ;; esac
           PUB=false
-          if [ "$GITHUB_REF_TYPE" = "tag" ] || [ "$INPUT_PUBLISH" = "true" ]; then PUB=true; fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ] || [ "$INPUT_PUBLISH" = "true" ] || [ "$INPUT_ONLY_MACOS" = "true" ]; then PUB=true; fi
           {
             echo "version=$V"; echo "base=$BASE"; echo "tag=v$V"
             echo "prerelease=$PRE"; echo "publish=$PUB"
+            if [ "$INPUT_ONLY_MACOS" = "true" ]; then echo "only_macos=true"; else echo "only_macos=false"; fi
           } >> "$GITHUB_OUTPUT"
           echo "Building $V (tag v$V, prerelease=$PRE, publish=$PUB)"
 
@@ -72,6 +79,7 @@ jobs:
   linux:
     name: Linux (deb, rpm, AppImage)
     needs: prepare
+    if: needs.prepare.outputs.only_macos != 'true'
     runs-on: ubuntu-22.04   # oldest glibc we want to support: binaries run on newer distros
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -151,6 +159,7 @@ jobs:
   windows:
     name: Windows (installer, portable zip)
     needs: prepare
+    if: needs.prepare.outputs.only_macos != 'true'
     runs-on: windows-latest
     defaults:
       run:
@@ -262,10 +271,6 @@ jobs:
           cp artifacts/* release/
           (cd release && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
           sed -e "s/@VERSION@/${VERSION}/g" -e "s/@TAG@/${TAG}/g" .github/RELEASE_TEMPLATE.md > release_body.md
-      - name: Build provenance attestation
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: release/*
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
@@ -277,13 +282,19 @@ jobs:
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           files: release/*
           fail_on_unmatched_files: true
+      # After the release exists, and never blocking: Sigstore's public log sometimes answers 500.
+      - name: Build provenance attestation
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*
 
   # -------------------------------------------------------------------- macOS
   # Best effort and deliberately after publishing: a macOS problem can never block the other platforms.
   macos:
     name: macOS (dmg, best effort)
     needs: [prepare, publish]
-    if: needs.prepare.outputs.publish == 'true'
+    if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' && (needs.publish.result == 'success' || needs.prepare.outputs.only_macos == 'true') }}
     runs-on: macos-latest   # Apple Silicon
     continue-on-error: true
     permissions:
@@ -313,13 +324,17 @@ jobs:
           dist/VectorZero.app/Contents/MacOS/VectorZero --version
       - name: Build dmg
         run: bash packaging/macos/build_dmg.sh
-      - name: Build provenance attestation
-        uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/*.dmg
       - name: Add to the release
         run: |
           dmg="$(ls dist/VectorZero-*-macos-*.dmg)"
           gh release download "$TAG" --pattern SHA256SUMS --dir sums
-          (cd dist && shasum -a 256 "$(basename "$dmg")") >> sums/SHA256SUMS
+          # drop an older macOS line (re-runs), then append the new checksum
+          grep -v -- '-macos-' sums/SHA256SUMS > sums/SHA256SUMS.new || true
+          (cd dist && shasum -a 256 "$(basename "$dmg")") >> sums/SHA256SUMS.new
+          mv sums/SHA256SUMS.new sums/SHA256SUMS
           gh release upload "$TAG" "$dmg" sums/SHA256SUMS --clobber
+      - name: Build provenance attestation
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/*.dmg
