@@ -25,13 +25,13 @@
 
 ```bash
 # Ubuntu / Debian
-sudo apt install ./VectorZero-1.0.0-linux-amd64.deb
+sudo apt install ./VectorZero-1.0.1-linux-amd64.deb
 
 # Fedora / RHEL
-sudo dnf install ./VectorZero-1.0.0-linux-x86_64.rpm
+sudo dnf install ./VectorZero-1.0.1-linux-x86_64.rpm
 ```
 
-**Windows 10 / 11:** run `VectorZero-1.0.0-windows-x64-setup.exe`. **Any Linux:** use the AppImage. **macOS (Apple Silicon):** open the `.dmg`. All files are on the [Releases page](https://github.com/xilya0x/VectorZero/releases/latest), details in [Install](#install).
+**Windows 10 / 11:** run `VectorZero-1.0.1-windows-x64-setup.exe`. **Any Linux:** use the AppImage. **macOS (Apple Silicon):** open the `.dmg`. All files are on the [Releases page](https://github.com/xilya0x/VectorZero/releases/latest), details in [Install](#install).
 
 ## Why VectorZero
 
@@ -123,7 +123,7 @@ Every Linux package is installed and removed inside the pipeline, and the Window
 To cut a release, bump `VERSION` in `main.py`, update the changelog, then:
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.0.1 && git push origin v1.0.1
 ```
 
 The workflow refuses to run if the tag and `VERSION` disagree. You can also start it by hand from the **Actions** tab and tick *publish*.

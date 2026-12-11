@@ -18,6 +18,8 @@ ICON = {"win32": ICON_DIR / "icon.ico", "darwin": ICON_DIR / "icon.icns"}.get(sy
 
 hiddenimports = collect_submodules("rasterio") + ["affine", "rasterio.sample", "rasterio._shim"]
 datas = collect_data_files("rasterio") + collect_data_files("pyproj")
+# window / taskbar icon, loaded by main.py
+datas.append((str(ICON_DIR / "icon-512.png"), "assets"))
 binaries = collect_dynamic_libs("rasterio") + collect_dynamic_libs("pyproj") + collect_dynamic_libs("onnxruntime")
 
 models_dir = ROOT / "models"

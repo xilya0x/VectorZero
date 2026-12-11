@@ -15,7 +15,7 @@ import signal
 import sys
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DEFAULT_MODEL = Path(__file__).resolve().parent / "models" / "yolov8n_int8.onnx"
 
 
@@ -54,6 +54,15 @@ def _parse(argv: list[str]) -> tuple[argparse.Namespace, list[str]]:
     p.add_argument("--quantize", nargs=2, metavar=("SRC", "DST"), help="dynamic INT8 quantisation")
     p.add_argument("--version", action="version", version=f"VectorZero {VERSION}")
     return p.parse_known_args(argv)
+
+
+def _app_icon():
+    """Window / taskbar icon. Looks in the PyInstaller bundle first, then next to the sources."""
+    from qt_compat import QtGui
+
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    path = base / "assets" / "icon-512.png"
+    return QtGui.QIcon(str(path)) if path.is_file() else QtGui.QIcon()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -125,6 +134,12 @@ def main(argv: list[str] | None = None) -> int:
     app.setApplicationName("VectorZero")
     app.setOrganizationName("VectorZero")
     app.setStyle("Fusion")
+    app.setWindowIcon(_app_icon())
+    try:
+        # Linux: ties the window to the installed org.vectorzero.V0GIS.desktop entry and its icon
+        QtGui.QGuiApplication.setDesktopFileName("org.vectorzero.V0GIS")
+    except Exception:
+        pass
     try:
         app.setAttribute(QtCore.Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings, True)
     except Exception:
@@ -143,6 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         window = MainWindow(vault, default_model=args.model, theme=theme)
         log.info("startup phase: main window created")
         app.aboutToQuit.connect(vault.close)
+        window.setWindowTitle(f"VectorZero {VERSION}  \u00b7  V0-GIS")
         window.show()
         log.info("startup phase: window shown, event loop starting")
         model_path = Path(args.model)

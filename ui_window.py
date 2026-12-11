@@ -226,7 +226,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         self.theme = theme or ThemeManager(QtWidgets.QApplication.instance(), vault.prefs)
 
-        self.setWindowTitle("VectorZero 1.0.0  ·  V0-GIS")
+        self.setWindowTitle("VectorZero  ·  V0-GIS")
         self.setMinimumSize(800, 520)
         self.resize(1280, 820)
         self._build_ui()

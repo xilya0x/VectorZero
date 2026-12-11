@@ -3,10 +3,10 @@
 ;         (AppVersion may carry a suffix such as 1.0.0-rc1; AppNumeric must be plain x.y.z)
 ; Expects dist\VectorZero\ (PyInstaller output). Writes dist\VectorZero-<version>-windows-x64-setup.exe
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 #ifndef AppNumeric
-  #define AppNumeric "1.0.0"
+  #define AppNumeric "1.0.1"
 #endif
 #define AppName "VectorZero"
 #define AppExe "VectorZero.exe"
