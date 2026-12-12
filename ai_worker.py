@@ -487,7 +487,7 @@ class ScanWorker(QtCore.QObject):
         cancelled = False
         source: Optional[RasterSource] = None
         try:
-            from performance import get_profile, profile_for_model
+            from performance import profile_for_model
 
             prof = profile_for_model(p.profile, p.model_path)
             tile_size = p.tile_size or prof.tile_size

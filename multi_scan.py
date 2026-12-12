@@ -7,11 +7,10 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Iterable
 
-import numpy as np
 
-from ai_worker import Detection, GridScanner, OnnxDetector, ScanParams, ScanResult, nms_indices
+from ai_worker import Detection, GridScanner, OnnxDetector, ScanParams, ScanResult
 from gis_engine import open_source
 from models_registry import list_available
 from target_classes import labels_matching_targets

@@ -11,6 +11,7 @@ import html
 import logging
 import math
 import os
+import time
 from collections import deque
 from pathlib import Path
 from typing import Callable, Optional
@@ -25,16 +26,17 @@ from geocode import search_place
 from gis_engine import CoordinateConverter, GeoMeta, GISError, load_map_preview, parse_bbox, parse_location
 from map_sources import get_provider, refresh_providers, tile_url
 from model_fetch import missing_packages, prepare_model, prepare_smart_pack
-from models_registry import default_model_path, list_available
+from models_registry import list_available
 from target_classes import combo_entries, targets_from_data
-from mosaic import MAX_ROI_TILES, MosaicError, build_roi_geotiff, lonlat_to_tile
+from mosaic import MAX_ROI_TILES, build_roi_geotiff, lonlat_to_tile
 from qt_compat import BINDING, QOpenGLWidget, QtCore, QtGui, QtWidgets, Signal, Slot
 from secure_vault import Vault
 from session import load_session, save_session
 from theme import MODES, ThemeManager, ThemePalette
 from settings_page import SettingsPage, persist_cloud_prefs
-from debug_util import note, set_enabled as debug_set_enabled, setup_file_log, span
+from debug_util import setup_file_log, span
 from history_page import HistoryPage
+from update_check import CHECK_INTERVAL_S, UpdateInfo, check_for_update
 from mission_bar import MissionBar
 from multi_scan import discover_models, run_multi_scan
 from site_cluster import cluster_sites
@@ -216,6 +218,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self._prev_conv: Optional[CoordinateConverter] = None
         self._thread: Optional[QtCore.QThread] = None
         self._worker: Optional[QtCore.QObject] = None
+        self._app_version: Optional[str] = None
+        self._update_busy = False
+        self._update_info: Optional[UpdateInfo] = None
         self._scan_after_map_load = False
         self._job_label = "scan"
         self._tasks: dict[int, tuple[BackgroundTask, Callable, Callable]] = {}
@@ -513,7 +518,9 @@ class MainWindow(QtWidgets.QMainWindow):
         central = W.QWidget()
         cv = W.QVBoxLayout(central)
         cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
         self.mission_bar = MissionBar()
+        cv.addWidget(self._build_update_banner())
         cv.addWidget(top)
         cv.addWidget(self.mission_bar)
         cv.addWidget(split, 1)
@@ -607,6 +614,15 @@ class MainWindow(QtWidgets.QMainWindow):
                 sp.edit_hf_model.editingFinished.connect(_cloud_save)
             except Exception:
                 pass
+        except Exception:
+            pass
+        # update notice: preference + "Check now"
+        try:
+            sp.chk_updates.setChecked((self._pref("updates.check") or "1") in ("1", "true", "yes"))
+            sp.chk_updates.toggled.connect(
+                lambda on: self._set_pref("updates.check", "1" if on else "0")
+            )
+            sp.btn_check_updates.clicked.connect(lambda: self.check_for_updates(manual=True))
         except Exception:
             pass
         self.combo_map.currentIndexChanged.connect(self._map_provider_selected)
@@ -734,6 +750,97 @@ class MainWindow(QtWidgets.QMainWindow):
         entry = self._tasks.pop(task_id, None)
         if entry:
             entry[2](message)
+
+    # ------------------------------------------------------------- updates --
+    def _build_update_banner(self) -> QtWidgets.QFrame:
+        W = QtWidgets
+        bar = W.QFrame()
+        bar.setObjectName("updateBanner")
+        bar.setStyleSheet(
+            "#updateBanner{background:#1f6feb;}"
+            "#updateBanner QLabel{color:white;font-weight:600;}"
+            "#updateBanner QPushButton{color:white;background:transparent;"
+            "border:1px solid rgba(255,255,255,150);border-radius:4px;padding:3px 10px;}"
+            "#updateBanner QPushButton:hover{background:rgba(255,255,255,45);}"
+        )
+        lay = W.QHBoxLayout(bar)
+        lay.setContentsMargins(12, 6, 12, 6)
+        lay.setSpacing(8)
+        self.lbl_update = W.QLabel("")
+        btn_open = W.QPushButton("What's new")
+        btn_skip = W.QPushButton("Skip this version")
+        btn_later = W.QPushButton("Later")
+        btn_open.clicked.connect(self._open_update_page)
+        btn_skip.clicked.connect(self._skip_update)
+        btn_later.clicked.connect(bar.hide)
+        for w in (self.lbl_update,):
+            lay.addWidget(w, 1)
+        for w in (btn_open, btn_skip, btn_later):
+            lay.addWidget(w)
+        bar.hide()
+        self.update_banner = bar
+        return bar
+
+    def start_update_check(self, current_version: str) -> None:
+        """Called once after the window is shown. Honours the setting and checks at most once a day."""
+        self._app_version = current_version
+        if os.environ.get("VECTORZERO_NO_UPDATE_CHECK") == "1":
+            return
+        if (self._pref("updates.check") or "1") not in ("1", "true", "yes"):
+            return
+        try:
+            last = float(self._pref("updates.last_check") or 0)
+        except ValueError:
+            last = 0.0
+        if time.time() - last < CHECK_INTERVAL_S:
+            return
+        self.check_for_updates(manual=False)
+
+    def check_for_updates(self, manual: bool = False) -> None:
+        version = self._app_version
+        status = self.settings_page.lbl_update_status
+        if not version or self._update_busy:
+            return
+        self._update_busy = True
+        if manual:
+            status.setText("Checking…")
+
+        def _ok(info) -> None:
+            self._update_busy = False
+            self._set_pref("updates.last_check", str(int(time.time())))
+            self._update_result(info, manual)
+
+        def _err(message: str) -> None:
+            self._update_busy = False
+            log.info("update check failed: %s", message)
+            if manual:
+                status.setText("Could not check for updates (offline?).")
+
+        self._submit(check_for_update, (version,), _ok, _err)
+
+    def _update_result(self, info: Optional[UpdateInfo], manual: bool) -> None:
+        status = self.settings_page.lbl_update_status
+        if info is None:
+            if manual:
+                status.setText(f"You have the latest version ({self._app_version}).")
+            return
+        self._update_info = info
+        status.setText(f"Version {info.version} is available.")
+        self._log("info", f"Update available: {info.version}  {info.url}")
+        if not manual and self._pref("updates.skip") == info.version:
+            return  # the user chose to skip this one; a manual check still shows it
+        self.lbl_update.setText(f"VectorZero {info.version} is available. You have {self._app_version}.")
+        self.update_banner.show()
+        self.statusBar().showMessage(f"Update available: VectorZero {info.version}", 10000)
+
+    def _open_update_page(self) -> None:
+        if self._update_info is not None:
+            QtGui.QDesktopServices.openUrl(QtCore.QUrl(self._update_info.url))
+
+    def _skip_update(self) -> None:
+        if self._update_info is not None:
+            self._set_pref("updates.skip", self._update_info.version)
+        self.update_banner.hide()
 
     def _pref(self, key: str, default: Optional[str] = None) -> Optional[str]:
         try:

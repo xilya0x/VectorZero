@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 from typing import Optional
 
-USER_AGENT = "VectorZero-V0GIS/1.7 (desktop geospatial; local app)"
+USER_AGENT = "VectorZero (desktop geospatial app; https://github.com/xilya0x/VectorZero)"
 
 
 def search_place(

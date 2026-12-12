@@ -144,6 +144,30 @@ class SettingsPage(QtWidgets.QWidget):
         v3.addWidget(tip)
         root.addWidget(g3)
 
+        # Updates
+        g_up = W.QGroupBox("Updates")
+        vu = W.QVBoxLayout(g_up)
+        vu.setSpacing(8)
+        self.chk_updates = W.QCheckBox("Tell me when a new version is available")
+        self.chk_updates.setChecked(True)
+        vu.addWidget(self.chk_updates)
+        row_u = W.QHBoxLayout()
+        self.btn_check_updates = W.QPushButton("Check now")
+        self.lbl_update_status = W.QLabel("")
+        self.lbl_update_status.setObjectName("hint")
+        self.lbl_update_status.setWordWrap(True)
+        row_u.addWidget(self.btn_check_updates)
+        row_u.addWidget(self.lbl_update_status, 1)
+        vu.addLayout(row_u)
+        hint_u = W.QLabel(
+            "One anonymous request to GitHub per day. Nothing is downloaded or installed "
+            "automatically. Turn this off to stay fully offline."
+        )
+        hint_u.setObjectName("hint")
+        hint_u.setWordWrap(True)
+        vu.addWidget(hint_u)
+        root.addWidget(g_up)
+
         root.addStretch(1)
         scroll.setWidget(body)
         outer = W.QVBoxLayout(self)

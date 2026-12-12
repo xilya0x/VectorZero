@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/icon-512.png" alt="VectorZero icon" width="112">
+
 # VectorZero
 
 ### Offline-first desktop geospatial intelligence
@@ -25,13 +27,13 @@
 
 ```bash
 # Ubuntu / Debian
-sudo apt install ./VectorZero-1.0.1-linux-amd64.deb
+sudo apt install ./VectorZero-1.1.0-linux-amd64.deb
 
 # Fedora / RHEL
-sudo dnf install ./VectorZero-1.0.1-linux-x86_64.rpm
+sudo dnf install ./VectorZero-1.1.0-linux-x86_64.rpm
 ```
 
-**Windows 10 / 11:** run `VectorZero-1.0.1-windows-x64-setup.exe`. **Any Linux:** use the AppImage. **macOS (Apple Silicon):** open the `.dmg`. All files are on the [Releases page](https://github.com/xilya0x/VectorZero/releases/latest), details in [Install](#install).
+**Windows 10 / 11:** run `VectorZero-1.1.0-windows-x64-setup.exe`. **Any Linux:** use the AppImage. **macOS (Apple Silicon):** open the `.dmg`. All files are on the [Releases page](https://github.com/xilya0x/VectorZero/releases/latest), details in [Install](#install).
 
 ## Why VectorZero
 
@@ -90,6 +92,10 @@ python main.py
 
 Then **Get model → Smart pack** inside the app (or place your own `.onnx` under `models/`).
 
+## Update notice and privacy
+
+VectorZero works fully offline. The only optional network features are map tiles / place search (when you use them) and a **once-a-day update check**: one anonymous request to GitHub's public releases API. If a newer version exists you see a banner; nothing is downloaded or installed for you. Turn it off in **Settings → Updates**, or set `VECTORZERO_NO_UPDATE_CHECK=1`.
+
 ## Quick start
 
 1. Launch `python main.py` (or the installed app)
@@ -123,7 +129,7 @@ Every Linux package is installed and removed inside the pipeline, and the Window
 To cut a release, bump `VERSION` in `main.py`, update the changelog, then:
 
 ```bash
-git tag v1.0.1 && git push origin v1.0.1
+git tag v1.1.0 && git push origin v1.1.0
 ```
 
 The workflow refuses to run if the tag and `VERSION` disagree. You can also start it by hand from the **Actions** tab and tick *publish*.

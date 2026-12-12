@@ -15,7 +15,7 @@ import signal
 import sys
 from pathlib import Path
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 DEFAULT_MODEL = Path(__file__).resolve().parent / "models" / "yolov8n_int8.onnx"
 
 
@@ -160,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
         app.aboutToQuit.connect(vault.close)
         window.setWindowTitle(f"VectorZero {VERSION}  \u00b7  V0-GIS")
         window.show()
+        window.start_update_check(VERSION)
         log.info("startup phase: window shown, event loop starting")
         model_path = Path(args.model)
         if not model_path.is_file():

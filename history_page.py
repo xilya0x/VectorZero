@@ -1,9 +1,8 @@
 """Scan history browser — vault-backed projects/timeline."""
 from __future__ import annotations
 
-from typing import Optional
 
-from qt_compat import QtCore, QtWidgets, Signal
+from qt_compat import QtWidgets, Signal
 
 
 class HistoryPage(QtWidgets.QWidget):

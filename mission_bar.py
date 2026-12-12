@@ -1,7 +1,7 @@
 """Mission status strip — operational summary under the toolbar."""
 from __future__ import annotations
 
-from qt_compat import QtCore, QtWidgets
+from qt_compat import QtWidgets
 
 
 class MissionBar(QtWidgets.QFrame):

@@ -11,11 +11,9 @@ import concurrent.futures
 import logging
 import math
 import os
-import struct
 import tempfile
 import time
 import urllib.request
-import zlib
 from pathlib import Path
 from typing import Callable, Optional
 
