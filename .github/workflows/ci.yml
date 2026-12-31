@@ -37,6 +37,7 @@ jobs:
       - name: Entry point starts
         run: python main.py --version
       - name: Release version is consistent
+        shell: bash
         run: |
           grep -q '^VERSION = ' main.py
           v="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' main.py)"
