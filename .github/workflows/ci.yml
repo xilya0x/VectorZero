@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -39,4 +43,5 @@ jobs:
           v="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' main.py)"
           grep -q "## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry for $v"; exit 1; }
       - name: ShellCheck packaging scripts
+        if: runner.os == 'Linux'
         run: shellcheck -x -S warning packaging/linux/*.sh packaging/macos/*.sh

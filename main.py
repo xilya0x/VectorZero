@@ -15,7 +15,7 @@ import signal
 import sys
 from pathlib import Path
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 DEFAULT_MODEL = Path(__file__).resolve().parent / "models" / "yolov8n_int8.onnx"
 
 
@@ -66,18 +66,13 @@ def _app_icon():
 
 
 def main(argv: list[str] | None = None) -> int:
-    debug_log = os.path.join(os.path.expanduser("~/.v0gis"), "native_crash.log")
-    os.makedirs(os.path.dirname(debug_log), exist_ok=True)
-    try:
-        crash_file = open(debug_log, "a", buffering=1, encoding="utf-8")
-        faulthandler.enable(crash_file)
-    except Exception:
-        faulthandler.enable()
-
     _configure_platform_env()
 
     argv = sys.argv[1:] if argv is None else argv
     args, qt_args = _parse(argv)
+    if args.vault_dir:
+        # logs and tile caches follow the vault, so the Kill-Switch removes them too
+        os.environ["V0GIS_HOME"] = os.path.abspath(args.vault_dir)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     log = logging.getLogger("v0gis")
 
@@ -105,6 +100,15 @@ def main(argv: list[str] | None = None) -> int:
         if cause is not e:
             print(f"PyQt6 fallback failed: {e}", file=sys.stderr)
         return 1
+
+    from secure_vault import default_root
+
+    try:
+        default_root().mkdir(parents=True, exist_ok=True)
+        crash_file = open(default_root() / "native_crash.log", "a", buffering=1, encoding="utf-8")
+        faulthandler.enable(crash_file)
+    except Exception:
+        faulthandler.enable()
 
     # Software-friendly defaults (Intel iGPU / VMs / weak laptops)
     fmt = QtGui.QSurfaceFormat()

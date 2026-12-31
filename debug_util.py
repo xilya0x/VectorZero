@@ -5,6 +5,8 @@ Logs to console + ~/.v0gis/debug.log (rotating-ish, capped).
 """
 from __future__ import annotations
 
+from secure_vault import default_root
+
 import logging
 import os
 import time
@@ -29,7 +31,7 @@ def enabled() -> bool:
 
 
 def setup_file_log(vault_root: Optional[Path] = None) -> None:
-    root = Path(vault_root) if vault_root else Path.home() / ".v0gis"
+    root = Path(vault_root) if vault_root else default_root()
     root.mkdir(parents=True, exist_ok=True)
     path = root / "debug.log"
     try:

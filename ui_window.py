@@ -7,6 +7,8 @@ which follows the OS appearance (dark / high-contrast light) unless overridden.
 """
 from __future__ import annotations
 
+from secure_vault import default_root
+
 import html
 import logging
 import math
@@ -876,7 +878,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def _debug_phase(self, phase: str) -> None:
         try:
             log.info("mosaic debug: %s", phase)
-            with open(str(Path.home() / ".v0gis" / "mosaic_debug.log"), "a", encoding="utf-8") as f:
+            with open(str(default_root() / "mosaic_debug.log"), "a", encoding="utf-8") as f:
                 import datetime
                 f.write(f"{datetime.datetime.now().isoformat()} {phase}\n")
         except Exception:

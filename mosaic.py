@@ -6,6 +6,8 @@ a clear message; partial downloads are cleaned up.
 """
 from __future__ import annotations
 
+from secure_vault import default_root
+
 import hashlib
 import concurrent.futures
 import logging
@@ -56,7 +58,7 @@ def tile_bounds(z: int, x: int, y: int) -> tuple[float, float, float, float]:
 
 
 def _fetch(url: str, timeout: float = 15.0) -> bytes:
-    cache_dir = Path.home() / ".v0gis" / "tile_cache"
+    cache_dir = default_root() / "tile_cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
     cache = cache_dir / f"{hashlib.sha256(url.encode('utf-8')).hexdigest()}.img"
     if cache.is_file() and cache.stat().st_size > 200:

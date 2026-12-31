@@ -9,12 +9,13 @@ Changes vs first version:
 """
 from __future__ import annotations
 
+from secure_vault import default_root
+
 import logging
 import math
 import threading
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional
 
 from qt_compat import QtCore, QtGui, QtWidgets, Signal, Slot
@@ -57,7 +58,7 @@ class TileLoader(QtCore.QObject):
         super().__init__(parent)
         self._pool = ThreadPoolExecutor(max_workers=2)
         self._provider: Optional[MapProvider] = None
-        self._cache_dir = Path.home() / ".v0gis" / "tile_cache"
+        self._cache_dir = default_root() / "tile_cache"
         self._cache_dir.mkdir(parents=True, exist_ok=True)
         self._inflight: set[tuple[str, int, int, int]] = set()
         self._futures: dict[tuple[str, int, int, int], Future] = {}

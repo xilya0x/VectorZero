@@ -99,58 +99,30 @@ def parse_bbox(text: str, geographic: bool = True) -> BoundingBox:
 def parse_location(text: str) -> tuple[float, float]:
     """Parse a single point into (lon, lat).
 
-    Accepts decimal or DMS with N/S/E/W, e.g.
+    Accepts decimal or DMS, with or without N/S/E/W, e.g.
     13.5876, 144.9244
+    13.5876N, 144.9244E
     13°35'15.2"N 144°55'27.9"E
     """
-    import re as _re
     s = (text or "").strip()
     if not s:
         raise GISError("empty location")
-    s_norm = s.replace("\u2033", '"').replace("\u2032", "'").replace("″", '"').replace("′", "'")
+    s = s.replace("\u2033", '"').replace("\u2032", "'").replace("\u2019", "'").replace("\u201d", '"').upper()
 
-    has_dms_hint = bool(_re.search(r"[°'\"″′]|[NnSsEeWw]", s_norm))
-    dms_re = _re.compile(
-        r"(?ix)"
-        r"(?P<lat_hem>[NS])?\s*"
-        r"(?P<lat_d>\d{1,3})(?:[°\s]+|(?=\d))"
-        r"(?:(?P<lat_m>\d{1,2})(?:['′\s]+|(?=\d)))?"
-        r"(?:(?P<lat_s>\d{1,2}(?:\.\d+)?)(?:[\"″\s]*))?"
-        r"\s*(?P<lat_hem2>[NS])?"
-        r"[\s,;/]+"
-        r"(?P<lon_hem>[EW])?\s*"
-        r"(?P<lon_d>\d{1,3})(?:[°\s]+|(?=\d))"
-        r"(?:(?P<lon_m>\d{1,2})(?:['′\s]+|(?=\d)))?"
-        r"(?:(?P<lon_s>\d{1,2}(?:\.\d+)?)(?:[\"″\s]*))?"
-        r"\s*(?P<lon_hem2>[EW])?"
-    )
-    m = dms_re.search(s_norm)
-    if m and has_dms_hint:
-        def _comp(d, mi, sec, hem_a, hem_b, is_lat):
-            deg = float(d)
-            minutes = float(mi or 0)
-            seconds = float(sec or 0)
-            val = deg + minutes / 60.0 + seconds / 3600.0
-            hem = (hem_a or hem_b or "").upper()
-            if hem in ("S", "W"):
-                val = -val
-            if is_lat and not (-90 <= val <= 90):
-                raise GISError(f"latitude out of range: {val}")
-            if not is_lat and not (-180 <= val <= 180):
-                raise GISError(f"longitude out of range: {val}")
-            return val
-
-        lat = _comp(m.group("lat_d"), m.group("lat_m"), m.group("lat_s"),
-                    m.group("lat_hem"), m.group("lat_hem2"), True)
-        lon = _comp(m.group("lon_d"), m.group("lon_m"), m.group("lon_s"),
-                    m.group("lon_hem"), m.group("lon_hem2"), False)
-        return lon, lat
+    if _HEMI.search(s) or "\u00b0" in s:
+        for pattern in _DMS_PAIRS:
+            m = pattern.fullmatch(s)
+            if m:
+                return _from_pair(m)
+        raise GISError(
+            "could not read location, e.g. 13.58N 144.92E or 13\u00b035'15.2\"N 144\u00b055'27.9\"E"
+        )
 
     nums = _NUMBER.findall(s)
     if len(nums) != 2:
         raise GISError(
             "location needs lat/lon (decimal or DMS), "
-            "e.g. 13.58,144.92 or 13°35'15.2\"N 144°55'27.9\"E"
+            "e.g. 13.58,144.92 or 13\u00b035'15.2\"N 144\u00b055'27.9\"E"
         )
     a, b = float(nums[0]), float(nums[1])
     if abs(a) <= 90 and abs(b) <= 180:
@@ -159,9 +131,52 @@ def parse_location(text: str) -> tuple[float, float]:
         lon, lat = a, b
     else:
         raise GISError("coordinates out of range")
-    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-        raise GISError("coordinates out of range")
     return lon, lat
+
+
+_HEMI = re.compile(r"[NSEW]")
+
+
+def _angle(i: int) -> str:
+    """Degrees, then optional minutes and seconds, as named groups."""
+    return (
+        rf"(?P<sign{i}>[-+])?(?P<d{i}>\d{{1,3}}(?:\.\d+)?)\s*\u00b0?"
+        rf"(?:\s*(?P<m{i}>\d{{1,2}}(?:\.\d+)?)\s*'?"
+        rf"(?:\s*(?P<s{i}>\d{{1,2}}(?:\.\d+)?)\s*\"?)?)?"
+    )
+
+
+_SEP = r"\s*[,;/]?\s*"
+_DMS_PAIRS = tuple(re.compile(p) for p in (
+    rf"{_angle(1)}\s*(?P<h1>[NSEW]){_SEP}{_angle(2)}\s*(?P<h2>[NSEW])",  # 13N 144E
+    rf"(?P<h1>[NSEW])\s*{_angle(1)}{_SEP}(?P<h2>[NSEW])\s*{_angle(2)}",  # N13 E144
+    # degree signs without hemisphere letters: latitude first
+    rf"(?=[^\u00b0]*\u00b0[^\u00b0]*\u00b0){_angle(1)}(?:\s*[,;/]\s*|\s+){_angle(2)}",
+))
+
+
+def _from_pair(m: "re.Match[str]") -> tuple[float, float]:
+    values, axes = [], []
+    groups = m.groupdict()
+    for i in (1, 2):
+        minutes, seconds = float(groups[f"m{i}"] or 0), float(groups[f"s{i}"] or 0)
+        if minutes >= 60 or seconds >= 60:
+            raise GISError("minutes and seconds must be below 60")
+        value = float(groups[f"d{i}"]) + minutes / 60.0 + seconds / 3600.0
+        hemi = groups.get(f"h{i}")
+        if groups[f"sign{i}"] == "-" or hemi in ("S", "W"):
+            value = -value
+        values.append(value)
+        axes.append(("lat" if hemi in ("N", "S") else "lon") if hemi else ("lat", "lon")[i - 1])
+    if sorted(axes) != ["lat", "lon"]:
+        raise GISError("location needs one latitude (N/S) and one longitude (E/W)")
+    lat, lon = values if axes[0] == "lat" else values[::-1]
+    if abs(lat) > 90:
+        raise GISError(f"latitude out of range: {lat}")
+    if abs(lon) > 180:
+        raise GISError(f"longitude out of range: {lon}")
+    return lon, lat
+
 
 
 # --------------------------------------------------------------------------- #

@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-31
+
+### Fixed
+- Coordinates written with N/S/E/W letters (`13.58N, 144.92E`) or degree signs were read as a different place, and west longitudes as east
+- With `--vault-dir` (or `V0GIS_HOME`), tile caches and logs now stay inside that vault, so the Kill-Switch removes them
+- `--wipe` no longer opens a log file inside the vault before wiping it
+
 ## [1.1.0] - 2026-12-12
 
 ### Added
@@ -39,7 +46,8 @@ First public release.
 ### License
 - GPL-3.0-or-later
 
-[Unreleased]: https://github.com/xilya0x/VectorZero/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/xilya0x/VectorZero/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/xilya0x/VectorZero/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/xilya0x/VectorZero/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/xilya0x/VectorZero/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/xilya0x/VectorZero/releases/tag/v1.0.0

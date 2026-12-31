@@ -12,6 +12,8 @@ No API keys required for the default set. Attribution must be shown in the UI.
 """
 from __future__ import annotations
 
+from secure_vault import default_root
+
 import json
 import logging
 import time
@@ -286,7 +288,7 @@ def download_region_preview(
     """
     import math
 
-    out_dir = Path(out_dir or Path.home() / ".v0gis" / "tile_cache" / provider.id)
+    out_dir = Path(out_dir or default_root() / "tile_cache" / provider.id)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     def lon2x(lon: float, zoom: int) -> int:
