@@ -241,7 +241,7 @@ jobs:
         image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:latest']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: linux-packages-${{ matrix.cpu }}
           path: all
@@ -272,7 +272,7 @@ jobs:
       TAG: ${{ needs.prepare.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
