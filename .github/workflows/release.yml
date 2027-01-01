@@ -296,7 +296,7 @@ jobs:
       # After the release exists, and never blocking: Sigstore's public log sometimes answers 500.
       - name: Build provenance attestation
         continue-on-error: true
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: release/*
 
@@ -357,6 +357,6 @@ jobs:
       - name: Build provenance attestation
         if: needs.prepare.outputs.publish == 'true'
         continue-on-error: true
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/*.dmg
