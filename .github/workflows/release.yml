@@ -150,7 +150,7 @@ jobs:
           out="$("./dist/VectorZero-${VERSION}-linux-${{ matrix.cpu }}.AppImage" --version)"
           echo "$out"
           case "$out" in "VectorZero ${VERSION%%-*}"*) ;; *) echo "::error::unexpected version output"; exit 1 ;; esac
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-packages-${{ matrix.cpu }}
           path: |
@@ -220,7 +220,7 @@ jobs:
           for ($i = 0; $i -lt 30 -and (Test-Path "$dir\VectorZero.exe"); $i++) { Start-Sleep -Seconds 2 }
           if (Test-Path "$dir\VectorZero.exe") { throw 'uninstall left VectorZero.exe behind' }
           Write-Host 'installer install + uninstall OK'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-packages-${{ matrix.cpu }}
           path: |
@@ -340,7 +340,7 @@ jobs:
           dist/VectorZero.app/Contents/MacOS/VectorZero --version
       - name: Build dmg
         run: bash packaging/macos/build_dmg.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-${{ matrix.runner }}
           path: dist/*.dmg
