@@ -3,10 +3,13 @@
 ;         (AppVersion may carry a suffix such as 1.0.0-rc1; AppNumeric must be plain x.y.z)
 ; Expects dist\VectorZero\ (PyInstaller output). Writes dist\VectorZero-<version>-windows-x64-setup.exe
 #ifndef AppVersion
-  #define AppVersion "1.1.1"
+  #define AppVersion "1.2.0"
 #endif
 #ifndef AppNumeric
-  #define AppNumeric "1.1.1"
+  #define AppNumeric "1.2.0"
+#endif
+#ifndef Arch
+  #define Arch "x64"
 #endif
 #define AppName "VectorZero"
 #define AppExe "VectorZero.exe"
@@ -29,14 +32,19 @@ DisableProgramGroupPage=yes
 ; per-user install by default (no admin prompt); the user can still choose "all users"
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
+#if Arch == "arm64"
+ArchitecturesAllowed=arm64
+ArchitecturesInstallIn64BitMode=arm64
+#else
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+#endif
 LicenseFile=..\..\LICENSE
 SetupIconFile=..\..\assets\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 OutputDir=..\..\dist
-OutputBaseFilename=VectorZero-{#AppVersion}-windows-x64-setup
+OutputBaseFilename=VectorZero-{#AppVersion}-windows-{#Arch}-setup
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern

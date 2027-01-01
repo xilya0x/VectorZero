@@ -1,5 +1,7 @@
 ## VectorZero @TAG@
 
+**ARM and Intel:** Linux files also come as `arm64` / `aarch64`, Windows as `arm64`, and macOS as `x86_64` for Intel Macs. Mobile is not supported.
+
 Offline-first desktop geospatial object detection for satellite and aerial imagery. Local ONNX inference, a Qt map workspace, and exports to GeoJSON, KML, HTML and ZIP.
 
 ### Downloads
@@ -12,9 +14,9 @@ Offline-first desktop geospatial object detection for satellite and aerial image
 | **Fedora / RHEL** (x86_64) | `VectorZero-@VERSION@-linux-x86_64.rpm` | `sudo dnf install ./VectorZero-@VERSION@-linux-x86_64.rpm` | `sudo dnf remove vectorzero` |
 | **Any Linux** (x86_64) | `VectorZero-@VERSION@-linux-x86_64.AppImage` | `chmod +x` the file and run it. Needs FUSE 2 (`libfuse2`), or run it with `--appimage-extract-and-run`. | Delete the file |
 | Linux, no install | `VectorZero-@VERSION@-linux-x86_64-portable.tar.gz` | Unpack, run `VectorZero/VectorZero`. | Delete the folder |
-| **macOS** (Apple Silicon) | `VectorZero-@VERSION@-macos-arm64.dmg` | Drag VectorZero to Applications. First launch: right-click → Open. | Drag the app to the Bin |
+| **macOS** (Apple Silicon; Intel: `x86_64`) | `VectorZero-@VERSION@-macos-arm64.dmg` | Drag VectorZero to Applications. First launch: right-click → Open. | Drag the app to the Bin |
 
-The macOS build is added a few minutes after the others, and is best effort. Intel Macs: run from source (see the README).
+The macOS build is added a few minutes after the others, and is best effort.
 
 ### First run
 

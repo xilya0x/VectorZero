@@ -15,7 +15,7 @@ import signal
 import sys
 from pathlib import Path
 
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 DEFAULT_MODEL = Path(__file__).resolve().parent / "models" / "yolov8n_int8.onnx"
 
 

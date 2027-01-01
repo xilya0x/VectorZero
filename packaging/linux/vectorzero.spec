@@ -14,7 +14,6 @@ Release:    %{app_release}
 Summary:    Offline-first desktop geospatial object detection
 License:    GPL-3.0-or-later
 URL:        https://github.com/xilya0x/VectorZero
-BuildArch:  x86_64
 Requires:   mesa-libGL, mesa-libEGL, libglvnd-opengl, libxkbcommon, libxkbcommon-x11, dbus-libs, glib2, fontconfig, xcb-util-cursor, xcb-util-image, xcb-util-keysyms, xcb-util-renderutil, xcb-util-wm
 
 %description

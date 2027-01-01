@@ -26,6 +26,6 @@ rpmbuild -bb "$HERE/vectorzero.spec" \
   --define "stage_root $STAGE"
 
 mkdir -p "$ROOT/dist"
-OUT="$ROOT/dist/VectorZero-${VERSION}-linux-x86_64.rpm"
-cp "$TOP"/RPMS/x86_64/vectorzero-*.rpm "$OUT"
+OUT="$ROOT/dist/VectorZero-${VERSION}-linux-$(uname -m).rpm"
+cp "$TOP"/RPMS/*/vectorzero-*.rpm "$OUT"
 echo "Wrote $OUT"

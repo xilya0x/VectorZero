@@ -27,13 +27,13 @@
 
 ```bash
 # Ubuntu / Debian
-sudo apt install ./VectorZero-1.1.1-linux-amd64.deb
+sudo apt install ./VectorZero-1.2.0-linux-amd64.deb
 
 # Fedora / RHEL
-sudo dnf install ./VectorZero-1.1.1-linux-x86_64.rpm
+sudo dnf install ./VectorZero-1.2.0-linux-x86_64.rpm
 ```
 
-**Windows 10 / 11:** run `VectorZero-1.1.1-windows-x64-setup.exe`. **Any Linux:** use the AppImage. **macOS (Apple Silicon):** open the `.dmg`. All files are on the [Releases page](https://github.com/xilya0x/VectorZero/releases/latest), details in [Install](#install).
+**Windows 10 / 11:** run `VectorZero-1.2.0-windows-x64-setup.exe`. **Any Linux:** use the AppImage. **macOS (Apple Silicon):** open the `.dmg`. All files are on the [Releases page](https://github.com/xilya0x/VectorZero/releases/latest), details in [Install](#install).
 
 ## Why VectorZero
 
@@ -70,12 +70,12 @@ Grab the file for your system from the [latest release](https://github.com/xilya
 | **Fedora / RHEL** | `VectorZero-*-linux-x86_64.rpm` | `sudo dnf install ./VectorZero-*-linux-x86_64.rpm` | `sudo dnf remove vectorzero` |
 | **Any Linux** | `VectorZero-*-linux-x86_64.AppImage` | `chmod +x` and run (needs `libfuse2`, or use `--appimage-extract-and-run`) | Delete the file |
 | Linux, no install | `VectorZero-*-linux-x86_64-portable.tar.gz` | Unpack, run `VectorZero/VectorZero` | Delete the folder |
-| **macOS** (Apple Silicon) | `VectorZero-*-macos-arm64.dmg` | Drag to Applications, first launch: right-click → Open | Drag to the Bin |
+| **macOS** (Apple Silicon; Intel: `x86_64`) | `VectorZero-*-macos-arm64.dmg` | Drag to Applications, first launch: right-click → Open | Drag to the Bin |
 
 Notes:
 
 - Builds are **not code-signed**. Windows SmartScreen may say "Unknown publisher" (More info → Run anyway).
-- The macOS build is best effort and is attached a few minutes after the others. On Intel Macs, run from source.
+- The macOS build is best effort and is attached a few minutes after the others. Files for ARM machines are named `arm64` / `aarch64`; Intel Macs use the `x86_64` dmg.
 - Settings and history live in `~/.v0gis` (Windows: `%USERPROFILE%\.v0gis`) and are kept when you uninstall. Run `vectorzero --wipe` first if you want them gone.
 - Verify a download: `sha256sum --ignore-missing -c SHA256SUMS`, and `gh attestation verify <file> --repo xilya0x/VectorZero` for build provenance.
 
@@ -129,7 +129,7 @@ Every Linux package is installed and removed inside the pipeline, and the Window
 To cut a release, bump `VERSION` in `main.py`, update the changelog, then:
 
 ```bash
-git tag v1.1.1 && git push origin v1.1.1
+git tag v1.2.0 && git push origin v1.2.0
 ```
 
 The workflow refuses to run if the tag and `VERSION` disagree. You can also start it by hand from the **Actions** tab and tick *publish*.

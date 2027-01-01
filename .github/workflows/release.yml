@@ -6,6 +6,7 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: ['feat/**']
   workflow_dispatch:
     inputs:
       version:
@@ -30,8 +31,6 @@ permissions:
 
 env:
   PYTHON_VERSION: '3.12'
-  APPIMAGETOOL_URL: https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
-  APPIMAGETOOL_SHA256: 46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1
 
 jobs:
   # ------------------------------------------------------------------ version
@@ -77,12 +76,19 @@ jobs:
 
   # -------------------------------------------------------------------- linux
   linux:
-    name: Linux (deb, rpm, AppImage)
+    name: Linux ${{ matrix.cpu }} (deb, rpm, AppImage)
     needs: prepare
     if: needs.prepare.outputs.only_macos != 'true'
-    runs-on: ubuntu-22.04   # oldest glibc we want to support: binaries run on newer distros
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x86_64, deb: amd64, runner: ubuntu-22.04, sha: 46fdd785094c7f6e545b61afcfb0f3d98d8eab243f644b4b17698c01d06083d1 }
+          - { cpu: aarch64, deb: arm64, runner: ubuntu-22.04-arm, sha: '' }
+    runs-on: ${{ matrix.runner }}   # oldest glibc we want to support: binaries run on newer distros
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH: ${{ matrix.deb }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -116,17 +122,17 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
-          curl -fsSL -o appimagetool "$APPIMAGETOOL_URL"
-          echo "$APPIMAGETOOL_SHA256  appimagetool" | sha256sum -c -
+          curl -fsSL -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-${{ matrix.cpu }}.AppImage"
+          if [ -n "${{ matrix.sha }}" ]; then echo "${{ matrix.sha }}  appimagetool" | sha256sum -c -; else sha256sum appimagetool; fi
           chmod +x appimagetool
-          APPIMAGETOOL="$PWD/appimagetool" bash packaging/linux/build_appimage.sh
+          ARCH=${{ matrix.cpu }} APPIMAGETOOL="$PWD/appimagetool" bash packaging/linux/build_appimage.sh
       - name: Portable archive
-        run: tar -C dist -czf "dist/VectorZero-${VERSION}-linux-x86_64-portable.tar.gz" VectorZero
+        run: tar -C dist -czf "dist/VectorZero-${VERSION}-linux-${{ matrix.cpu }}-portable.tar.gz" VectorZero
 
       # ---- prove the packages really install, run and uninstall
       - name: Test .deb install and removal
         run: |
-          sudo apt-get install -y "./dist/VectorZero-${VERSION}-linux-amd64.deb"
+          sudo apt-get install -y "./dist/VectorZero-${VERSION}-linux-${ARCH}.deb"
           vectorzero --version
           desktop-file-validate /usr/share/applications/org.vectorzero.V0GIS.desktop
           test -f /usr/share/icons/hicolor/scalable/apps/org.vectorzero.V0GIS.svg
@@ -135,18 +141,18 @@ jobs:
           test ! -d /usr/lib/vectorzero
       - name: Inspect .rpm
         run: |
-          rpm -qpi "dist/VectorZero-${VERSION}-linux-x86_64.rpm"
-          rpm -qpl "dist/VectorZero-${VERSION}-linux-x86_64.rpm" | grep -E '/usr/bin/vectorzero$|\.desktop$'
+          rpm -qpi "dist/VectorZero-${VERSION}-linux-${{ matrix.cpu }}.rpm"
+          rpm -qpl "dist/VectorZero-${VERSION}-linux-${{ matrix.cpu }}.rpm" | grep -E '/usr/bin/vectorzero$|\.desktop$'
       - name: Test AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
-          out="$("./dist/VectorZero-${VERSION}-linux-x86_64.AppImage" --version)"
+          out="$("./dist/VectorZero-${VERSION}-linux-${{ matrix.cpu }}.AppImage" --version)"
           echo "$out"
           case "$out" in "VectorZero ${VERSION%%-*}"*) ;; *) echo "::error::unexpected version output"; exit 1 ;; esac
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-packages
+          name: linux-packages-${{ matrix.cpu }}
           path: |
             dist/*.deb
             dist/*.rpm
@@ -157,21 +163,29 @@ jobs:
 
   # ------------------------------------------------------------------ windows
   windows:
-    name: Windows (installer, portable zip)
+    name: Windows ${{ matrix.cpu }} (installer, portable zip)
     needs: prepare
     if: needs.prepare.outputs.only_macos != 'true'
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x64, runner: windows-latest }
+          - { cpu: arm64, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       BASE_VERSION: ${{ needs.prepare.outputs.base }}
+      CPU: ${{ matrix.cpu }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
+          architecture: ${{ matrix.cpu }}
           cache: pip
           cache-dependency-path: requirements.txt
       - name: Python packages
@@ -185,16 +199,16 @@ jobs:
           test -f dist/VectorZero/VectorZero.exe
           cp LICENSE dist/VectorZero/LICENSE
       - name: Portable zip
-        run: 7z a -tzip "dist/VectorZero-${VERSION}-windows-x64-portable.zip" ./dist/VectorZero
+        run: 7z a -tzip "dist/VectorZero-${VERSION}-windows-${CPU}-portable.zip" ./dist/VectorZero
       - name: Installer (Inno Setup)
         run: |
-          choco install innosetup -y --no-progress
-          "C:/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DAppVersion=${VERSION}" "//DAppNumeric=${BASE_VERSION}" packaging/windows/vectorzero.iss
+          choco install innosetup -y --no-progress --force
+          "C:/Program Files (x86)/Inno Setup 6/ISCC.exe" "//DAppVersion=${VERSION}" "//DAppNumeric=${BASE_VERSION}" "//DArch=${CPU}" packaging/windows/vectorzero.iss
           ls -la dist
       - name: Test installer, then uninstall
         shell: pwsh
         run: |
-          $setup = "dist\VectorZero-$env:VERSION-windows-x64-setup.exe"
+          $setup = "dist\VectorZero-$env:VERSION-windows-$env:CPU-setup.exe"
           $dir = 'C:\vz-test'
           $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
@@ -208,36 +222,33 @@ jobs:
           Write-Host 'installer install + uninstall OK'
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-packages
+          name: windows-packages-${{ matrix.cpu }}
           path: |
-            dist/VectorZero-*-windows-x64-setup.exe
-            dist/VectorZero-*-windows-x64-portable.zip
+            dist/VectorZero-*-setup.exe
+            dist/VectorZero-*-portable.zip
           if-no-files-found: error
           retention-days: 14
 
   # ------------------------------------------------- clean-distro install tests
   verify-linux:
-    name: Verify on ${{ matrix.image }}
+    name: Verify on ${{ matrix.image }} ${{ matrix.cpu }}
     needs: [prepare, linux]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.cpu == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { image: 'ubuntu:22.04', pkg: deb }
-          - { image: 'ubuntu:24.04', pkg: deb }
-          - { image: 'debian:12',    pkg: deb }
-          - { image: 'fedora:latest', pkg: rpm }
+        cpu: [x86_64, aarch64]
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:latest']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: linux-packages
+          name: linux-packages-${{ matrix.cpu }}
           path: all
       - name: Pick the package
         run: |
           mkdir pkgs
-          cp all/*.${{ matrix.pkg }} pkgs/
+          case "${{ matrix.image }}" in fedora*) cp all/*.rpm pkgs/ ;; *) cp all/*.deb pkgs/ ;; esac
           ls -la pkgs
       - name: Install, start, remove in a clean container
         run: |
@@ -292,10 +303,15 @@ jobs:
   # -------------------------------------------------------------------- macOS
   # Best effort and deliberately after publishing: a macOS problem can never block the other platforms.
   macos:
-    name: macOS (dmg, best effort)
+    name: macOS ${{ matrix.runner }} (dmg, best effort)
     needs: [prepare, publish]
     if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' && (needs.publish.result == 'success' || needs.prepare.outputs.only_macos == 'true') }}
-    runs-on: macos-latest   # Apple Silicon
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # both jobs rewrite SHA256SUMS
+      matrix:
+        runner: [macos-latest, macos-15-intel]   # Apple Silicon, Intel
+    runs-on: ${{ matrix.runner }}
     continue-on-error: true
     permissions:
       contents: write
@@ -329,7 +345,7 @@ jobs:
           dmg="$(ls dist/VectorZero-*-macos-*.dmg)"
           gh release download "$TAG" --pattern SHA256SUMS --dir sums
           # drop an older macOS line (re-runs), then append the new checksum
-          grep -v -- '-macos-' sums/SHA256SUMS > sums/SHA256SUMS.new || true
+          grep -v -- "$(basename "$dmg")" sums/SHA256SUMS > sums/SHA256SUMS.new || true
           (cd dist && shasum -a 256 "$(basename "$dmg")") >> sums/SHA256SUMS.new
           mv sums/SHA256SUMS.new sums/SHA256SUMS
           gh release upload "$TAG" "$dmg" sums/SHA256SUMS --clobber
