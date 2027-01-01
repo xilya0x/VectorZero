@@ -305,14 +305,14 @@ jobs:
   macos:
     name: macOS ${{ matrix.runner }} (dmg, best effort)
     needs: [prepare, publish]
-    if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' && (needs.publish.result == 'success' || needs.prepare.outputs.only_macos == 'true') }}
+    if: ${{ !cancelled() && (needs.prepare.outputs.publish != 'true' || needs.publish.result == 'success' || needs.prepare.outputs.only_macos == 'true') }}
     strategy:
       fail-fast: false
       max-parallel: 1   # both jobs rewrite SHA256SUMS
       matrix:
         runner: [macos-latest, macos-15-intel]   # Apple Silicon, Intel
     runs-on: ${{ matrix.runner }}
-    continue-on-error: true
+    continue-on-error: ${{ needs.prepare.outputs.publish == 'true' }}
     permissions:
       contents: write
       id-token: write
@@ -340,7 +340,12 @@ jobs:
           dist/VectorZero.app/Contents/MacOS/VectorZero --version
       - name: Build dmg
         run: bash packaging/macos/build_dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.runner }}
+          path: dist/*.dmg
       - name: Add to the release
+        if: needs.prepare.outputs.publish == 'true'
         run: |
           dmg="$(ls dist/VectorZero-*-macos-*.dmg)"
           gh release download "$TAG" --pattern SHA256SUMS --dir sums
@@ -350,6 +355,7 @@ jobs:
           mv sums/SHA256SUMS.new sums/SHA256SUMS
           gh release upload "$TAG" "$dmg" sums/SHA256SUMS --clobber
       - name: Build provenance attestation
+        if: needs.prepare.outputs.publish == 'true'
         continue-on-error: true
         uses: actions/attest-build-provenance@v2
         with:
