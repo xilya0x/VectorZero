@@ -45,7 +45,7 @@ jobs:
       publish: ${{ steps.v.outputs.publish }}
       only_macos: ${{ steps.v.outputs.only_macos }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: v
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
@@ -90,7 +90,7 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       ARCH: ${{ matrix.deb }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -181,7 +181,7 @@ jobs:
       BASE_VERSION: ${{ needs.prepare.outputs.base }}
       CPU: ${{ matrix.cpu }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -240,7 +240,7 @@ jobs:
         cpu: [x86_64, aarch64]
         image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'fedora:latest']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           name: linux-packages-${{ matrix.cpu }}
@@ -271,7 +271,7 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       TAG: ${{ needs.prepare.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -323,7 +323,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
